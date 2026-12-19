@@ -10,7 +10,7 @@ import { Modal, confirmBox } from './common.jsx';
 const assetCache = {};
 async function asset(name) {
   if (!assetCache[name]) {
-    assetCache[name] = fetch(`${import.meta.env.BASE_URL}assets/${name}`).then((r) => {
+    assetCache[name] = fetch(`${import.meta.env.BASE_URL}static/${name}`).then((r) => {
       if (!r.ok) throw new Error(`Missing app file ${name}. Reload BES while online once.`);
       return r.arrayBuffer();
     }).then((b) => new Uint8Array(b));

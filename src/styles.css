@@ -1,5 +1,5 @@
-@font-face { font-family: 'BES Sans'; src: url('/assets/DejaVuSansCondensed.ttf') format('truetype'); font-weight: 400; }
-@font-face { font-family: 'BES Sans'; src: url('/assets/DejaVuSansCondensed-Bold.ttf') format('truetype'); font-weight: 700; }
+@font-face { font-family: 'BES Sans'; src: url('/static/DejaVuSansCondensed.ttf') format('truetype'); font-weight: 400; }
+@font-face { font-family: 'BES Sans'; src: url('/static/DejaVuSansCondensed-Bold.ttf') format('truetype'); font-weight: 700; }
 
 :root {
   --green: #006633; --green-2: #e6f2ec; --gold: #d4af37; --red: #d40000;

@@ -43,7 +43,7 @@ export function App() {
     <div class="app">
       <header class="topbar">
         <div class="brand" onClick={() => project && closeProject()} title="All projects">
-          <img src={`${import.meta.env.BASE_URL}assets/blestonex-logo.svg`} alt="" class="logo" />
+          <img src={`${import.meta.env.BASE_URL}static/blestonex-logo.svg`} alt="" class="logo" />
           <div><b>Blestonex Engineering Suite</b><small>offline</small></div>
         </div>
         <nav class="modules" aria-label="Modules">

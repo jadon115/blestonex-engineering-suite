@@ -30,9 +30,10 @@ async function waitFor(fn, ms = 20000, label = 'condition') {
 }
 
 // ---- server ----
-const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { cwd: ROOT, stdio: 'pipe' });
-await waitFor(async () => (await fetch(`http://localhost:${PORT}/`)).ok, 20000, 'preview server');
-const URL0 = `http://localhost:${PORT}/`;
+// BES_URL=https://.../ tests a published copy instead of a local preview server.
+const server = process.env.BES_URL ? null : spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { cwd: ROOT, stdio: 'pipe' });
+if (server) await waitFor(async () => (await fetch(`http://localhost:${PORT}/`)).ok, 20000, 'preview server');
+const URL0 = process.env.BES_URL || `http://localhost:${PORT}/`;
 
 // ---- browser we can kill hard (power-cut simulation) ----
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'bes-profile-'));
@@ -315,7 +316,22 @@ try {
   await page.getByText(/not a BES project file/).waitFor({ timeout: 10000 });
   ok(true, 'broken .bes refused with a readable message');
 
-  ok(errors.length === 0, `no console errors (${errors.slice(0, 3).join(' | ')})`);
+  // ---- offline: the installed app must open and issue PDFs with no network ----
+  await page.reload();
+  await waitFor(() => page.evaluate(() => !!navigator.serviceWorker?.controller), 20000, 'service worker in control');
+  await waitFor(() => page.evaluate(async () => { let n = 0; for (const k of await caches.keys()) n += (await (await caches.open(k)).keys()).length; return n >= 10; }), 20000, 'precache filled');
+  await page.context().setOffline(true);
+  await page.reload();
+  await page.getByText('BGS-E2E-001 Plant upgrade').waitFor({ timeout: 15000 });
+  const offAssets = await page.evaluate(async () => {
+    const names = ['DejaVuSansCondensed.ttf', 'DejaVuSansCondensed-Bold.ttf', 'blestonex-logo.pdf'];
+    const r = await Promise.all(names.map((n) => fetch(`./static/${n}`).then((x) => x.ok).catch(() => false)));
+    return r.every(Boolean);
+  });
+  ok(offAssets, 'offline: app opens with no network, and fonts + logo for PDF output are cached');
+  await page.context().setOffline(false);
+
+  ok(errors.filter((e) => !/ERR_INTERNET_DISCONNECTED/.test(e)).length === 0, `no console errors (${errors.slice(0, 3).join(' | ')})`);
 } catch (e) {
   failures++;
   console.log('FAIL  exception:', e.message);
@@ -323,7 +339,7 @@ try {
 } finally {
   await b.close().catch(() => {});
   proc.kill('SIGKILL');
-  server.kill();
+  server?.kill();
 }
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll end-to-end checks passed');
 process.exit(failures ? 1 : 0);

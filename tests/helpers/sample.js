@@ -15,9 +15,9 @@ export const hasSample = !!SAMPLE && fs.existsSync(SAMPLE_PDF);
 
 export function assets(fileBytes) {
   return {
-    regularFont: fs.readFileSync(path.join(ROOT, 'public/assets/DejaVuSansCondensed.ttf')),
-    boldFont: fs.readFileSync(path.join(ROOT, 'public/assets/DejaVuSansCondensed-Bold.ttf')),
-    builtin: async (name) => fs.readFileSync(path.join(ROOT, 'public/assets', name)),
+    regularFont: fs.readFileSync(path.join(ROOT, 'public/static/DejaVuSansCondensed.ttf')),
+    boldFont: fs.readFileSync(path.join(ROOT, 'public/static/DejaVuSansCondensed-Bold.ttf')),
+    builtin: async (name) => fs.readFileSync(path.join(ROOT, 'public/static', name)),
     file: async (id) => fileBytes[id],
   };
 }

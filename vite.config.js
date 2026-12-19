@@ -9,7 +9,6 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       injectRegister: false,
-      includeAssets: ['assets/*'],
       manifest: {
         name: 'Blestonex Engineering Suite',
         short_name: 'BES',
@@ -20,9 +19,9 @@ export default defineConfig({
         start_url: './',
         scope: './',
         icons: [
-          { src: 'assets/icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'assets/icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'assets/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'static/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'static/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'static/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {
