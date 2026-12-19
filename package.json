@@ -1,0 +1,32 @@
+{
+  "name": "blestonex-engineering-suite",
+  "version": "0.1.0",
+  "description": "Blestonex Engineering Suite: offline engineering tools (Redline and As-Built first)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:e2e": "node tests/e2e/run.mjs"
+  },
+  "author": "",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@cantoo/fontkit": "^2.0.12",
+    "@cantoo/pdf-lib": "^2.11.1",
+    "dejavu-fonts-ttf": "^2.37.3",
+    "fflate": "^0.8.4",
+    "pdfjs-dist": "^6.5.438",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  },
+  "type": "module",
+  "private": true
+}
