@@ -6,7 +6,9 @@ import { buildSnapIndex, snapPoint } from '../core/snap.js';
 import { sheetPrimitives, markBBox, translateMark, markCentre, markHomePoints, strikeTextRects, DEFAULT_TEXT_SIZE } from '../core/marks.js';
 import { TREATMENTS, newId, nextChangeNumber, locationOf, changeKind, todayISO, nextRevisionCode } from '../core/model.js';
 import { normRect, rectContains, distToSegment, dist, ortho, rectsIntersect, bboxOfPoints } from '../core/geometry.js';
-import { SYMBOLS, SYMBOL_IDS } from '../core/symbols.js';
+import { symbolsFor, SYMBOL_GROUPS, builtinSymbol } from '../library/symbols.js';
+import { useLib, getStore } from './libstate.js';
+import { SymbolIcon } from './library/bits.jsx';
 import { Prims, askText, TextInput, confirmBox } from './common.jsx';
 import { sheetLabel } from '../export/issue.js';
 
@@ -60,10 +62,37 @@ function Toolbar({ ui }) {
         </button>
       ))}
       {ui.tool === 'symbol' && (
-        <div class="symbols">
-          {SYMBOL_IDS.map((id) => <button class={`chip ${ui.symbolId === id ? 'on' : ''}`} onClick={() => setUi({ symbolId: id })} title={SYMBOLS[id].name}>{SYMBOLS[id].name}</button>)}
-        </div>
+        <SymbolPicker ui={ui} />
       )}
+    </div>
+  );
+}
+
+/** Symbols available to stamp: the project's standard (IEC or ANSI) plus the person's own library symbols. */
+function stampSymbols(standard) {
+  const st = getStore();
+  return symbolsFor(standard || 'iec', st ? [...st.lib.symbols.values()] : []);
+}
+
+function SymbolPicker({ ui }) {
+  useLib();
+  const std = useApp((s) => s.project?.settings?.symbolStandard || 'iec');
+  const [q, setQ] = useState('');
+  const [group, setGroup] = useState('');
+  const all = stampSymbols(std);
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = all.filter((s) => (!group || s.group === group) && words.every((w) => `${s.name} ${s.id} ${s.ref || ''}`.toLowerCase().includes(w)));
+  const groups = [...new Set([...SYMBOL_GROUPS, ...all.map((s) => s.group).filter(Boolean)])];
+  return (
+    <div class="symbols stamp-gallery" data-testid="stamp-gallery">
+      <div class="row">
+        <input type="search" placeholder={`Search ${std === 'ansi' ? 'ANSI' : 'IEC'} symbols…`} value={q} onInput={(e) => setQ(e.currentTarget.value)} aria-label="Search symbols" />
+        <select value={group} onChange={(e) => setGroup(e.currentTarget.value)} aria-label="Symbol group"><option value="">All</option>{groups.map((g) => <option>{g}</option>)}</select>
+      </div>
+      <div class="stamp-list">
+        {shown.map((s) => <button class={`stampbtn ${ui.symbolId === s.id ? 'on' : ''}`} onClick={() => setUi({ symbolId: s.id })} title={s.name} data-sym={s.id}><SymbolIcon sym={s} size={28} /><span>{s.name}</span></button>)}
+        {!shown.length && <span class="small muted">No symbol matches.</span>}
+      </div>
     </div>
   );
 }
@@ -322,9 +351,12 @@ function Canvas({ project, sheet, ui }) {
       return;
     }
     if (tool === 'symbol') {
-      const sym = SYMBOLS[ui.symbolId];
+      const std = app.project.settings?.symbolStandard || 'iec';
+      const sym = stampSymbols(std).find((s) => s.id === ui.symbolId) || builtinSymbol('terminal', std);
       const t = await askText({ title: `Place ${sym.name}`, label: 'Tag or terminal number (optional)', value: '' });
-      if (t !== null) addMark('symbol', { symbolId: ui.symbolId, at: p, scale: 1, rot: 0 }, { text: t, size: 4.4 });
+      // The mark keeps its own copy of the drawing so the project shows it without the library.
+      const copy = { name: sym.name, standard: std, paths: structuredClone(sym.paths), label: structuredClone(sym.label || { x: 4, y: 1.5 }) };
+      if (t !== null) addMark('symbol', { symbolId: sym.id, sym: copy, at: p, scale: 1, rot: 0 }, { text: t, size: 4.4 });
     }
   };
 

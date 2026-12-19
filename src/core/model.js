@@ -2,7 +2,7 @@
 // Pure functions only (no DOM), so everything here is unit-tested in Node.
 
 export const SCHEMA = 'bes.project';
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2; // 2: library snapshot (catalogue), parts list (boqLines), symbol standard
 
 export function newId(prefix = 'id') {
   const rnd = globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -46,7 +46,10 @@ export function createProject({ number = '', name = '', client = '', site = '' }
       deltaLabel: 'revision', // 'revision' | 'change'
       keepCloudsOnAsBuilt: false,
       fileNamePattern: '{doc}_{rev}_{kind}',
+      symbolStandard: 'iec', // 'iec' | 'ansi'
     },
+    catalogue: [], // snapshots of library items this project uses, with the price they had
+    boqLines: [], // manual parts list: {id, itemId, qty, note}
     files: [], // {id, name, mime, size, kind: 'pdf'|'image'|'derived-image'}
     sets: [], // drawing sets (one imported document)
     sheets: [],
@@ -194,6 +197,13 @@ export function validateProject(p) {
       err(`ioPoints[${i}]`, `${io.tag}: range low must be below high`);
     }
   });
+  if (Array.isArray(p.boqLines)) {
+    const snap = new Set((p.catalogue || []).map((c) => c.id));
+    p.boqLines.forEach((l, i) => {
+      if (!snap.has(l.itemId)) err(`boqLines[${i}]`, 'Parts list line refers to an item the project has no copy of');
+      if (!isNum(l.qty) || l.qty < 0) err(`boqLines[${i}]`, 'Parts list quantity must be a number of 0 or more');
+    });
+  }
   if (!p.meta?.number) warn('meta.number', 'Project number is empty');
   return out;
 }
@@ -202,11 +212,18 @@ export function validateProject(p) {
 export function migrateProject(p) {
   const q = structuredClone(p);
   if (q.schemaVersion === undefined) q.schemaVersion = 1;
-  // Future: if (q.schemaVersion === 1) { ...; q.schemaVersion = 2; }
+  if (q.schemaVersion === 1) {
+    // v2: library snapshot and parts list; nothing existing changes meaning.
+    q.catalogue = Array.isArray(q.catalogue) ? q.catalogue : [];
+    q.boqLines = Array.isArray(q.boqLines) ? q.boqLines : [];
+    q.schemaVersion = 2;
+  }
   for (const k of ['locations', 'assemblies', 'devices', 'ioPoints', 'terminals', 'wires', 'cables', 'feeders']) {
     if (!Array.isArray(q[k])) q[k] = [];
   }
-  q.settings = { outputSize: 'original', deltaLabel: 'revision', keepCloudsOnAsBuilt: false, fileNamePattern: '{doc}_{rev}_{kind}', ...(q.settings || {}) };
+  if (!Array.isArray(q.catalogue)) q.catalogue = [];
+  if (!Array.isArray(q.boqLines)) q.boqLines = [];
+  q.settings = { outputSize: 'original', deltaLabel: 'revision', keepCloudsOnAsBuilt: false, fileNamePattern: '{doc}_{rev}_{kind}', symbolStandard: 'iec', ...(q.settings || {}) };
   return q;
 }
 

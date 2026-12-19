@@ -94,12 +94,15 @@ function redPrims(m) {
 }
 
 function symbolPrims(m, color, lw) {
-  const sym = SYMBOLS[m.geom.symbolId];
+  // New stamps carry their own copy of the symbol drawing (sym), so a .bes file needs no library to show them.
+  const sym = m.geom.sym || SYMBOLS[m.geom.symbolId];
   if (!sym) return [];
   const s = m.geom.scale || 1, at = m.geom.at, rot = m.geom.rot || 0;
-  const out = sym.paths.map((p) => ({ type: 'path', d: transformPath(p.d, at, s, rot), stroke: color, width: lw, dash: p.dash }));
+  const out = sym.paths.map((p) => (p.fill
+    ? { type: 'path', d: transformPath(p.d, at, s, rot), fill: color, stroke: 'none', width: 0 }
+    : { type: 'path', d: transformPath(p.d, at, s, rot), stroke: color, width: lw, dash: p.dash }));
   if (m.text) {
-    const lp = sym.label;
+    const lp = sym.label || { x: 4, y: 1.5 };
     out.push(...textPrims(at.x + lp.x * s, at.y + lp.y * s, m.text, m.size || DEFAULT_TEXT_SIZE, color, lp.anchor || 'start'));
   }
   return out;
