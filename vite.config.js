@@ -7,7 +7,8 @@ export default defineConfig({
   plugins: [
     preact(),
     VitePWA({
-      registerType: 'prompt',
+      // autoUpdate: a new version takes over by itself (Samsung Internet and phones never surfaced the old prompt).
+      registerType: 'autoUpdate',
       injectRegister: false,
       manifest: {
         name: 'Blestonex Engineering Suite',
@@ -28,6 +29,9 @@ export default defineConfig({
         globPatterns: ['**/*.{js,mjs,css,html,svg,png,ttf,pdf,woff2}'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         navigateFallback: 'index.html',
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
       },
     }),
   ],
