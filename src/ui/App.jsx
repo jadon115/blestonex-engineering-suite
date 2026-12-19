@@ -5,6 +5,7 @@ import { Sheets } from './Sheets.jsx';
 import { Register } from './Register.jsx';
 import { Issue } from './Issue.jsx';
 import { ProjectSettings } from './ProjectSettings.jsx';
+import { Library } from './library/Library.jsx';
 import { Modal, confirmBox, choiceBox } from './common.jsx';
 import { pickFiles } from '../storage/besfile.js';
 
@@ -13,7 +14,7 @@ const MODULES = [
   { id: 'panel', label: 'Panel Designer' },
   { id: 'loop', label: 'Loop & SLD' },
   { id: 'advisor', label: 'Project Advisor' },
-  { id: 'library', label: 'Library' },
+  { id: 'library', label: 'Library', ready: true },
 ];
 
 const TABS = [
@@ -47,12 +48,14 @@ export function App() {
           <div><b>Blestonex Engineering Suite</b><small>offline</small></div>
         </div>
         <nav class="modules" aria-label="Modules">
-          {MODULES.map((m) => <span class={`module ${m.ready ? 'on' : 'soon'}`} title={m.ready ? '' : 'Planned: built after Redline'}>{m.label}{!m.ready && <small> soon</small>}</span>)}
+          {MODULES.map((m) => m.ready
+            ? <button class={`module on ${(m.id === 'library') === (route.screen === 'library') ? 'current' : ''}`} data-module={m.id} onClick={() => navigate({ screen: m.id === 'library' ? 'library' : project ? 'project' : 'home' })}>{m.label}</button>
+            : <span class="module soon" title="Planned: built in a later step">{m.label}<small> soon</small></span>)}
         </nav>
         <span class="grow" />
-        {project && <SaveStatus />}
+        {project && route.screen !== 'library' && <SaveStatus />}
       </header>
-      {route.screen === 'home' || !project ? <Home /> : (
+      {route.screen === 'library' ? <Library /> : route.screen === 'home' || !project ? <Home /> : (
         <>
           <div class="projbar">
             <b class="projname">{project.meta.number} {project.meta.name}</b>

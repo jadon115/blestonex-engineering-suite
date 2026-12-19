@@ -1,0 +1,1233 @@
+[
+ {
+  "name": "NGN item, defaults",
+  "item": {
+   "category": "misc",
+   "price": {
+    "cost": 10000,
+    "currency": "NGN"
+   }
+  },
+  "settings": {
+   "rounding": 1000,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1.0,
+   "fxSource": "local",
+   "landedFactor": 1.35,
+   "markupPct": 25,
+   "landed": 13500.0,
+   "sell": 17000.0,
+   "margin": 0.20588235294117646
+  }
+ },
+ {
+  "name": "USD item, library rate",
+  "item": {
+   "category": "misc",
+   "price": {
+    "cost": 120,
+    "currency": "USD"
+   }
+  },
+  "settings": {
+   "rounding": 1000,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1550.5,
+   "fxSource": "library",
+   "landedFactor": 1.35,
+   "markupPct": 25,
+   "landed": 251181.0,
+   "sell": 314000.0,
+   "margin": 0.20006050955414012
+  }
+ },
+ {
+  "name": "EUR item, library rate",
+  "item": {
+   "category": "relay",
+   "price": {
+    "cost": 87.4,
+    "currency": "EUR"
+   }
+  },
+  "settings": {
+   "rounding": 1000,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1690.25,
+   "fxSource": "library",
+   "landedFactor": 1.35,
+   "markupPct": 25,
+   "landed": 199432.6,
+   "sell": 250000.0,
+   "margin": 0.2022696
+  }
+ },
+ {
+  "name": "GBP item",
+  "item": {
+   "category": "misc",
+   "price": {
+    "cost": 15.99,
+    "currency": "GBP"
+   }
+  },
+  "settings": {
+   "rounding": 1000,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1985.0,
+   "fxSource": "library",
+   "landedFactor": 1.35,
+   "markupPct": 25,
+   "landed": 42849.2,
+   "sell": 54000.0,
+   "margin": 0.2064962962962963
+  }
+ },
+ {
+  "name": "CNY item",
+  "item": {
+   "category": "misc",
+   "price": {
+    "cost": 3.2,
+    "currency": "CNY"
+   }
+  },
+  "settings": {
+   "rounding": 1000,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 215.4,
+   "fxSource": "library",
+   "landedFactor": 1.35,
+   "markupPct": 25,
+   "landed": 930.53,
+   "sell": 2000.0,
+   "margin": 0.534735
+  }
+ },
+ {
+  "name": "USD with fixed quote rate",
+  "item": {
+   "category": "misc",
+   "price": {
+    "cost": 120,
+    "currency": "USD",
+    "rateOverride": {
+     "rate": 1480,
+     "date": "2026-11-01"
+    }
+   }
+  },
+  "settings": {
+   "rounding": 1000,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1480.0,
+   "fxSource": "override",
+   "landedFactor": 1.35,
+   "markupPct": 25,
+   "landed": 239760.0,
+   "sell": 300000.0,
+   "margin": 0.2008
+  }
+ },
+ {
+  "name": "Cable category landed 1.00",
+  "item": {
+   "category": "cable",
+   "price": {
+    "cost": 2350,
+    "currency": "NGN"
+   }
+  },
+  "settings": {
+   "rounding": 1000,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1.0,
+   "fxSource": "local",
+   "landedFactor": 1.0,
+   "markupPct": 25,
+   "landed": 2350.0,
+   "sell": 3000.0,
+   "margin": 0.21666666666666667
+  }
+ },
+ {
+  "name": "Enclosure category landed 1.15",
+  "item": {
+   "category": "enclosure",
+   "price": {
+    "cost": 410,
+    "currency": "EUR"
+   }
+  },
+  "settings": {
+   "rounding": 1000,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1690.25,
+   "fxSource": "library",
+   "landedFactor": 1.15,
+   "markupPct": 25,
+   "landed": 796952.88,
+   "sell": 997000.0,
+   "margin": 0.2006490672016048
+  }
+ },
+ {
+  "name": "Supplier landed beats category",
+  "item": {
+   "category": "cable",
+   "supply": {
+    "supplier": "Acme Ltd"
+   },
+   "price": {
+    "cost": 100,
+    "currency": "USD"
+   }
+  },
+  "settings": {
+   "rounding": 1000,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1550.5,
+   "fxSource": "library",
+   "landedFactor": 1.25,
+   "markupPct": 25,
+   "landed": 193812.5,
+   "sell": 243000.0,
+   "margin": 0.20241769547325103
+  }
+ },
+ {
+  "name": "Item landed beats supplier",
+  "item": {
+   "category": "cable",
+   "supply": {
+    "supplier": "Acme Ltd"
+   },
+   "price": {
+    "cost": 100,
+    "currency": "USD",
+    "landedFactor": 1.6
+   }
+  },
+  "settings": {
+   "rounding": 1000,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1550.5,
+   "fxSource": "library",
+   "landedFactor": 1.6,
+   "markupPct": 25,
+   "landed": 248080.0,
+   "sell": 311000.0,
+   "margin": 0.20231511254019294
+  }
+ },
+ {
+  "name": "PLC category markup 20",
+  "item": {
+   "category": "plc",
+   "price": {
+    "cost": 1450,
+    "currency": "EUR"
+   }
+  },
+  "settings": {
+   "rounding": 1000,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1690.25,
+   "fxSource": "library",
+   "landedFactor": 1.35,
+   "markupPct": 20,
+   "landed": 3308664.38,
+   "sell": 3971000.0,
+   "margin": 0.16679315537647948
+  }
+ },
+ {
+  "name": "Item markup beats category",
+  "item": {
+   "category": "plc",
+   "price": {
+    "cost": 1450,
+    "currency": "EUR",
+    "markupPct": 12.5
+   }
+  },
+  "settings": {
+   "rounding": 1000,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1690.25,
+   "fxSource": "library",
+   "landedFactor": 1.35,
+   "markupPct": 12.5,
+   "landed": 3308664.38,
+   "sell": 3723000.0,
+   "margin": 0.11129079237174322
+  }
+ },
+ {
+  "name": "Zero markup",
+  "item": {
+   "category": "misc",
+   "price": {
+    "cost": 999.99,
+    "currency": "NGN",
+    "markupPct": 0
+   }
+  },
+  "settings": {
+   "rounding": 1000,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1.0,
+   "fxSource": "local",
+   "landedFactor": 1.35,
+   "markupPct": 0,
+   "landed": 1349.99,
+   "sell": 2000.0,
+   "margin": 0.325005
+  }
+ },
+ {
+  "name": "Negative markup (clearance)",
+  "item": {
+   "category": "misc",
+   "price": {
+    "cost": 50000,
+    "currency": "NGN",
+    "markupPct": -10
+   }
+  },
+  "settings": {
+   "rounding": 1000,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1.0,
+   "fxSource": "local",
+   "landedFactor": 1.35,
+   "markupPct": -10,
+   "landed": 67500.0,
+   "sell": 61000.0,
+   "margin": -0.10655737704918032
+  }
+ },
+ {
+  "name": "Exact multiple of 1000 stays",
+  "item": {
+   "category": "misc",
+   "price": {
+    "cost": 800,
+    "currency": "NGN",
+    "landedFactor": 1,
+    "markupPct": 25
+   }
+  },
+  "settings": {
+   "rounding": 1000,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1.0,
+   "fxSource": "local",
+   "landedFactor": 1,
+   "markupPct": 25,
+   "landed": 800.0,
+   "sell": 1000.0,
+   "margin": 0.2
+  }
+ },
+ {
+  "name": "0.01 above a multiple rounds up",
+  "item": {
+   "category": "misc",
+   "price": {
+    "cost": 800.01,
+    "currency": "NGN",
+    "landedFactor": 1,
+    "markupPct": 25
+   }
+  },
+  "settings": {
+   "rounding": 1000,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1.0,
+   "fxSource": "local",
+   "landedFactor": 1,
+   "markupPct": 25,
+   "landed": 800.01,
+   "sell": 2000.0,
+   "margin": 0.599995
+  }
+ },
+ {
+  "name": "0.0001 above a multiple rounds up",
+  "item": {
+   "category": "misc",
+   "price": {
+    "cost": 800,
+    "currency": "NGN",
+    "landedFactor": 1,
+    "markupPct": 25.0000125
+   }
+  },
+  "settings": {
+   "rounding": 1000,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1.0,
+   "fxSource": "local",
+   "landedFactor": 1,
+   "markupPct": 25.0000125,
+   "landed": 800.0,
+   "sell": 2000.0,
+   "margin": 0.6
+  }
+ },
+ {
+  "name": "Rounding to 100",
+  "item": {
+   "category": "misc",
+   "price": {
+    "cost": 47.3,
+    "currency": "USD"
+   }
+  },
+  "settings": {
+   "rounding": 100,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1550.5,
+   "fxSource": "library",
+   "landedFactor": 1.35,
+   "markupPct": 25,
+   "landed": 99007.18,
+   "sell": 123800.0,
+   "margin": 0.20026510500807754
+  }
+ },
+ {
+  "name": "Rounding to 10",
+  "item": {
+   "category": "misc",
+   "price": {
+    "cost": 47.3,
+    "currency": "USD"
+   }
+  },
+  "settings": {
+   "rounding": 10,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1550.5,
+   "fxSource": "library",
+   "landedFactor": 1.35,
+   "markupPct": 25,
+   "landed": 99007.18,
+   "sell": 123760.0,
+   "margin": 0.20000662572721395
+  }
+ },
+ {
+  "name": "No rounding (kobo)",
+  "item": {
+   "category": "misc",
+   "price": {
+    "cost": 47.3,
+    "currency": "USD"
+   }
+  },
+  "settings": {
+   "rounding": 0,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1550.5,
+   "fxSource": "library",
+   "landedFactor": 1.35,
+   "markupPct": 25,
+   "landed": 99007.18,
+   "sell": 123758.98,
+   "margin": 0.20000003232088695
+  }
+ },
+ {
+  "name": "Kobo half-up on landed",
+  "item": {
+   "category": "misc",
+   "price": {
+    "cost": 0.05,
+    "currency": "NGN",
+    "landedFactor": 1.35,
+    "markupPct": 10
+   }
+  },
+  "settings": {
+   "rounding": 0,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1.0,
+   "fxSource": "local",
+   "landedFactor": 1.35,
+   "markupPct": 10,
+   "landed": 0.07,
+   "sell": 0.08,
+   "margin": 0.125
+  }
+ },
+ {
+  "name": "Kobo half-up on sell",
+  "item": {
+   "category": "misc",
+   "price": {
+    "cost": 1.1,
+    "currency": "NGN",
+    "landedFactor": 1.05,
+    "markupPct": 15
+   }
+  },
+  "settings": {
+   "rounding": 0,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1.0,
+   "fxSource": "local",
+   "landedFactor": 1.05,
+   "markupPct": 15,
+   "landed": 1.16,
+   "sell": 1.33,
+   "margin": 0.12781954887218044
+  }
+ },
+ {
+  "name": "Large value",
+  "item": {
+   "category": "misc",
+   "price": {
+    "cost": 185000,
+    "currency": "EUR"
+   }
+  },
+  "settings": {
+   "rounding": 1000,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1690.25,
+   "fxSource": "library",
+   "landedFactor": 1.35,
+   "markupPct": 25,
+   "landed": 422139937.5,
+   "sell": 527675000.0,
+   "margin": 0.20000011844411805
+  }
+ },
+ {
+  "name": "Small value",
+  "item": {
+   "category": "misc",
+   "price": {
+    "cost": 0.35,
+    "currency": "USD"
+   }
+  },
+  "settings": {
+   "rounding": 1000,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1550.5,
+   "fxSource": "library",
+   "landedFactor": 1.35,
+   "markupPct": 25,
+   "landed": 732.61,
+   "sell": 1000.0,
+   "margin": 0.26739
+  }
+ },
+ {
+  "name": "Fractional landed factor",
+  "item": {
+   "category": "misc",
+   "price": {
+    "cost": 250,
+    "currency": "USD",
+    "landedFactor": 1.275
+   }
+  },
+  "settings": {
+   "rounding": 1000,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1550.5,
+   "fxSource": "library",
+   "landedFactor": 1.275,
+   "markupPct": 25,
+   "landed": 494221.88,
+   "sell": 618000.0,
+   "margin": 0.2002882200647249
+  }
+ },
+ {
+  "name": "Fractional markup",
+  "item": {
+   "category": "misc",
+   "price": {
+    "cost": 250,
+    "currency": "USD",
+    "markupPct": 17.75
+   }
+  },
+  "settings": {
+   "rounding": 1000,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1550.5,
+   "fxSource": "library",
+   "landedFactor": 1.35,
+   "markupPct": 17.75,
+   "landed": 523293.75,
+   "sell": 617000.0,
+   "margin": 0.15187398703403565
+  }
+ },
+ {
+  "name": "Different defaults",
+  "item": {
+   "category": "misc",
+   "price": {
+    "cost": 640,
+    "currency": "GBP"
+   }
+  },
+  "settings": {
+   "rounding": 1000,
+   "defaultLandedFactor": 1.4,
+   "defaultMarkupPct": 30,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1985.0,
+   "fxSource": "library",
+   "landedFactor": 1.4,
+   "markupPct": 30,
+   "landed": 1778560.0,
+   "sell": 2313000.0,
+   "margin": 0.23105923043666235
+  }
+ },
+ {
+  "name": "Zero cost",
+  "item": {
+   "category": "misc",
+   "price": {
+    "cost": 0,
+    "currency": "USD"
+   }
+  },
+  "settings": {
+   "rounding": 1000,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1550.5,
+   "fxSource": "library",
+   "landedFactor": 1.35,
+   "markupPct": 25,
+   "landed": 0.0,
+   "sell": 0.0,
+   "margin": null
+  }
+ },
+ {
+  "name": "Landed below 1 still priced (warning)",
+  "item": {
+   "category": "misc",
+   "price": {
+    "cost": 1000,
+    "currency": "NGN",
+    "landedFactor": 0.95
+   }
+  },
+  "settings": {
+   "rounding": 1000,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1.0,
+   "fxSource": "local",
+   "landedFactor": 0.95,
+   "markupPct": 25,
+   "landed": 950.0,
+   "sell": 2000.0,
+   "margin": 0.525
+  }
+ },
+ {
+  "name": "Override with odd rate",
+  "item": {
+   "category": "misc",
+   "price": {
+    "cost": 33.33,
+    "currency": "EUR",
+    "rateOverride": {
+     "rate": 1701.37,
+     "date": "2026-12-01"
+    }
+   }
+  },
+  "settings": {
+   "rounding": 1000,
+   "defaultLandedFactor": 1.35,
+   "defaultMarkupPct": 25,
+   "landedByCategory": {
+    "cable": 1.0,
+    "enclosure": 1.15
+   },
+   "markupByCategory": {
+    "plc": 20
+   },
+   "landedBySupplier": {
+    "Acme Ltd": 1.25
+   }
+  },
+  "rates": {
+   "USD": 1550.5,
+   "EUR": 1690.25,
+   "GBP": 1985,
+   "CNY": 215.4
+  },
+  "expect": {
+   "fx": 1701.37,
+   "fxSource": "override",
+   "landedFactor": 1.35,
+   "markupPct": 25,
+   "landed": 76553.99,
+   "sell": 96000.0,
+   "margin": 0.20256260416666666
+  }
+ }
+]

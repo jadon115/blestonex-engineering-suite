@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import { idb, requestPersistence } from '../storage/idb.js';
 import { packBes, unpackBes, hashBytes, canUseFileSystem, pickSaveHandle, writeHandle, downloadBytes } from '../storage/besfile.js';
-import { createProject, validateProject, migrateProject, BLESTONEX_PARTY } from '../core/model.js';
+import { createProject, validateProject, migrateProject } from '../core/model.js';
+import { loadLibrary } from './libstate.js';
 
 const listeners = new Set();
 const UNDO_LIMIT = 1000;
@@ -152,8 +153,10 @@ export async function openProject(id) {
 
 export async function newProject(meta) {
   const p = createProject(meta);
-  const lib = await loadParties();
-  p.parties = lib;
+  const lib = await loadLibrary();
+  // The project gets its own copy of every branding profile, so it opens anywhere and later edits never change it.
+  p.parties = [...lib.lib.parties.values()].map((x) => structuredClone(x));
+  if (!p.parties.some((x) => x.id === p.meta.issuingPartyId) && p.parties[0]) p.meta.issuingPartyId = p.parties[0].id;
   await idb.put('projects', p.id, p);
   await openProject(p.id);
   navigate({ tab: 'sheets' });
@@ -170,15 +173,12 @@ export function closeProject() {
 }
 
 // ---------- library: parties (branding profiles) ----------
+// Profiles now live in the Library (src/ui/libstate.js). These helpers keep the old call sites working.
 
 export async function loadParties() {
-  const lib = await idb.get('library', 'parties');
-  if (Array.isArray(lib) && lib.length) return lib;
-  const def = [structuredClone(BLESTONEX_PARTY)];
-  await idb.put('library', 'parties', def);
-  return def;
+  const st = await loadLibrary();
+  return [...st.lib.parties.values()];
 }
-export async function saveParties(parties) { await idb.put('library', 'parties', parties); }
 
 // ---------- .bes save / open ----------
 
@@ -244,7 +244,7 @@ export async function importBesBytes(bytes, { mode = 'ask' } = {}) {
 
 export async function initApp() {
   app.persisted = await requestPersistence();
-  await loadParties();
+  await loadLibrary();
   emit();
 }
 

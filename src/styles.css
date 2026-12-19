@@ -112,3 +112,62 @@ canvas.detail { position: absolute; pointer-events: none; }
 .chg-head { cursor: pointer; font-size: 12px; margin-bottom: 4px; } .chg input { width: 100%; }
 
 @media (max-width: 1100px) { .workspace { grid-template-columns: auto 1fr 240px; } .toolbar { width: 52px; } .tool .tl { display: none; } .issue-grid, .grid4 { grid-template-columns: 1fr 1fr; } }
+
+/* modules nav */
+button.module { border: none; background: none; } button.module.on { background: none; color: var(--green); font-weight: 400; } button.module.on.current { background: var(--green-2); font-weight: 600; }
+
+/* library */
+.library { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.library .main { display: flex; flex-direction: column; }
+.lib-page { width: 100%; }
+.lib-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 460px); gap: 0; flex: 1; min-height: 0; height: 100%; }
+.lib-list { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; min-width: 0; min-height: 0; overflow: auto; }
+.lib-catalogue .lib-list { overflow: hidden; }
+.lib-editor { background: #fff; border-left: 1px solid var(--line); padding: 12px 14px; overflow: auto; min-height: 0; }
+.lib-filters .search { min-width: 240px; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nowrap { white-space: nowrap; }
+.span2 { grid-column: span 2; }
+fieldset.block { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin: 0 0 10px; } fieldset.block legend { font-size: 12px; color: var(--muted); padding: 0 4px; }
+.vtable { display: flex; flex-direction: column; flex: 1; min-height: 200px; border: 1px solid var(--line); border-radius: 6px; background: #fff; outline: none; }
+.vtable:focus-visible { outline: 2px solid var(--gold); }
+.vbody { flex: 1; overflow: auto; position: relative; }
+.vrow { display: grid; grid-template-columns: 30px 120px 170px minmax(160px, 1fr) 110px 120px 86px 110px; align-items: center; height: 30px; border-bottom: 1px solid #eef1ef; font-size: 12px; cursor: pointer; position: absolute; left: 0; right: 0; min-width: 900px; }
+.vrow > span { padding: 0 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vrow:hover { background: #f7faf8; } .vrow.on { background: var(--green-2); }
+.vhead { position: sticky; top: 0; font-weight: 600; color: var(--muted); background: #fff; border-bottom: 1px solid var(--line); cursor: default; z-index: 1; }
+.vhead:hover { background: #fff; }
+.c-cost, .c-sell { text-align: right; } .c-sell { display: flex; justify-content: flex-end; align-items: center; gap: 4px; }
+.stale-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); flex: none; }
+.price-result { display: flex; flex-direction: column; gap: 3px; background: var(--green-2); border-radius: 8px; padding: 10px 12px; margin: 8px 0; font-size: 13px; }
+.price-result b { font-size: 15px; }
+.symgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
+.symcard { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; text-align: center; } .symcard.on { border: 2px solid var(--green); } .symcard span { line-height: 1.2; }
+.symicon { background: #fff; }
+.imp-group { margin: 6px 0; } .imp-group summary { cursor: pointer; padding: 4px 0; }
+.tag.new { background: #e2f0ff; color: #0b4f99; } .tag.changed { background: #fff3d6; color: #8a5a00; } .tag.unchanged { background: #eee; color: #555; }
+.accessories { margin-top: 8px; }
+.plainlist { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.listbtn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; } .listbtn.on { border: 2px solid var(--green); background: var(--green-2); }
+.rowtable input:not([type=checkbox]), .rowtable select { width: 100%; min-width: 60px; } .rowtable td { padding: 2px 3px; }
+.typical-preview { width: 100%; max-height: 420px; border: 1px solid var(--line); border-radius: 6px; background: #fff; margin-top: 6px; }
+.logo-preview { max-height: 60px; max-width: 160px; border: 1px solid var(--line); border-radius: 4px; padding: 2px; background: #fff; }
+.lib-editor h4 { margin-top: 14px; }
+
+/* project parts list */
+.addpart { position: relative; margin: 8px 0; } .addpart input { width: 100%; max-width: 560px; }
+.dropdown { position: absolute; z-index: 5; left: 0; top: 100%; width: min(760px, 100%); list-style: none; margin: 2px 0 0; padding: 4px; background: #fff; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.15); max-height: 360px; overflow: auto; }
+.dropdown button { display: flex; gap: 8px; width: 100%; text-align: left; border: none; font-size: 12px; } .dropdown button:hover { background: var(--green-2); }
+table.parts td { font-size: 13px; }
+
+/* stamp gallery in the markup toolbar */
+.stamp-gallery { flex-direction: column; flex-wrap: nowrap; } .stamp-gallery .row { flex-direction: column; align-items: stretch; gap: 4px; }
+.stamp-list { display: flex; flex-direction: column; gap: 2px; max-height: 46vh; overflow: auto; }
+.stampbtn { display: flex; align-items: center; gap: 6px; padding: 2px 4px; text-align: left; font-size: 11px; border-color: transparent; } .stampbtn.on { background: var(--green-2); border-color: var(--green); }
+.stampbtn svg { flex: none; }
+@media (max-width: 1100px) { .lib-split { grid-template-columns: 1fr; } .lib-editor { border-left: none; border-top: 1px solid var(--line); } }
+
+.lib-editor .grid2, .lib-page .grid2, .party-editor .grid2, .modal .grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lib-editor .grid3, .lib-page .grid3, .modal .grid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lib-editor .field input:not([type=checkbox]):not([type=color]), .lib-editor .field select, .lib-editor .field textarea, .lib-page .field input:not([type=checkbox]):not([type=color]), .lib-page .field select { width: 100%; }
+.lib-split.wide-editor { grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); }

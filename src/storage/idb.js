@@ -1,7 +1,7 @@
 // Minimal IndexedDB wrapper. All writes use durability 'strict' so a completed write survives a power cut.
 const DB_NAME = 'bes';
-const DB_VERSION = 1;
-const STORES = ['projects', 'files', 'library', 'handles', 'meta'];
+const DB_VERSION = 2; // 2: 'lib' store, one record per library entry, key `${collection}:${id}`
+const STORES = ['projects', 'files', 'library', 'handles', 'meta', 'lib'];
 
 let dbPromise = null;
 
@@ -40,6 +40,14 @@ export const idb = {
   del: (store, key) => tx(store, 'readwrite', (s) => { s.delete(key); }),
   keys: (store) => tx(store, 'readonly', (s) => reqP(s.getAllKeys())),
   all: (store) => tx(store, 'readonly', (s) => reqP(s.getAll())),
+  /** All [key, value] pairs of a store. */
+  entries: (store) => tx(store, 'readonly', async (s) => {
+    const [keys, values] = await Promise.all([reqP(s.getAllKeys()), reqP(s.getAll())]);
+    return keys.map((k, i) => [k, values[i]]);
+  }),
+  /** Several puts and deletes in one durable transaction. puts: [[key, value]], dels: [key] */
+  batch: (store, puts = [], dels = []) => tx(store, 'readwrite', (s) => { for (const [k, v] of puts) s.put(v, k); for (const k of dels) s.delete(k); }),
+  clear: (store) => tx(store, 'readwrite', (s) => { s.clear(); }),
 };
 
 /** Ask the browser not to evict our data under storage pressure. */

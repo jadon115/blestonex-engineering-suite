@@ -31,7 +31,7 @@ async function waitFor(fn, ms = 20000, label = 'condition') {
 
 // ---- server ----
 // BES_URL=https://.../ tests a published copy instead of a local preview server.
-const server = process.env.BES_URL ? null : spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { cwd: ROOT, stdio: 'pipe' });
+const server = process.env.BES_URL ? null : spawn(path.join(ROOT, 'node_modules/.bin/vite'), ['preview', '--port', String(PORT), '--strictPort'], { cwd: ROOT, stdio: 'pipe' });
 if (server) await waitFor(async () => (await fetch(`http://localhost:${PORT}/`)).ok, 20000, 'preview server');
 const URL0 = process.env.BES_URL || `http://localhost:${PORT}/`;
 
