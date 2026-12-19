@@ -72,7 +72,7 @@ export function App() {
           </main>
         </>
       )}
-      <div class="toasts" aria-live="polite">{toasts.map((t) => <div class={`toast ${t.kind}`} onClick={() => { app.toasts = app.toasts.filter((x) => x.id !== t.id); navigate({}); }}>{t.message}</div>)}</div>
+      <div class="toasts" aria-live="polite">{toasts.map((t) => <div class={`toast ${t.kind}`} onClick={() => { app.toasts = app.toasts.filter((x) => x.id !== t.id); navigate({}); t.onClick?.(); }} role={t.onClick ? 'button' : undefined} data-testid={t.onClick ? 'toast-action' : undefined}>{t.message}</div>)}</div>
     </div>
   );
 }

@@ -171,3 +171,22 @@ table.parts td { font-size: 13px; }
 .lib-editor .grid3, .lib-page .grid3, .modal .grid3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .lib-editor .field input:not([type=checkbox]):not([type=color]), .lib-editor .field select, .lib-editor .field textarea, .lib-page .field input:not([type=checkbox]):not([type=color]), .lib-page .field select { width: 100%; }
 .lib-split.wide-editor { grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); }
+
+/* phones and narrow windows: every module button stays reachable */
+@media (max-width: 760px) {
+  .topbar { flex-wrap: wrap; height: auto; padding: 6px 10px; gap: 6px 10px; }
+  .brand small { display: none; } .brand b { font-size: 13px; }
+  .modules { order: 3; width: 100%; overflow-x: auto; }
+  .module.soon { display: none; }
+  .savestatus > span.small { display: none; }
+  .projbar { flex-wrap: wrap; height: auto; padding: 4px 10px; gap: 4px 10px; }
+  .projname { max-width: 100%; }
+  .tabs { overflow-x: auto; max-width: 100%; } .tabs button { white-space: nowrap; }
+  .page { padding: 12px; }
+  .grid3, .grid4, .lib-page .grid3, .lib-editor .grid3, .modal .grid3 { grid-template-columns: 1fr; }
+  .lib-split, .lib-split.wide-editor { display: block; height: auto; }
+  .lib-list { overflow: visible; } .lib-catalogue .lib-list { overflow: visible; }
+  .vtable { height: 60vh; }
+  .lib-editor { border-left: none; border-top: 1px solid var(--line); }
+  .main { overflow: auto; }
+}

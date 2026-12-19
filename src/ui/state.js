@@ -37,9 +37,9 @@ export function setUi(patch) { app.ui = { ...app.ui, ...patch }; emit(); }
 export function navigate(route) { app.route = { ...app.route, ...route }; emit(); }
 
 let toastId = 0;
-export function toast(message, kind = 'info', ms = 4500) {
+export function toast(message, kind = 'info', ms = 4500, onClick = null) {
   const id = ++toastId;
-  app.toasts = [...app.toasts, { id, message, kind }];
+  app.toasts = [...app.toasts, { id, message, kind, onClick }];
   emit();
   if (ms) setTimeout(() => { app.toasts = app.toasts.filter((t) => t.id !== id); emit(); }, ms);
 }
