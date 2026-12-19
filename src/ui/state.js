@@ -146,7 +146,8 @@ export async function openProject(id) {
   app.fileSavedRev = (await idb.get('meta', `filesaved:${id}`)) || null;
   app.undo = []; app.redo = [];
   app.ui = { ...app.ui, sheetId: app.project.sheets.find((s) => !s.hidden)?.id || null, selection: [], tool: 'select' };
-  app.route = { screen: 'project', tab: app.project.sheets.length ? 'markup' : 'sheets' };
+  const pending = app.route.pendingModule;
+  app.route = pending === 'panel' ? { screen: 'project', tab: 'panel', pstep: 'panels' } : { screen: 'project', tab: app.project.sheets.length ? 'markup' : 'sheets' };
   await idb.put('meta', 'lastProject', id);
   emit();
 }
@@ -158,8 +159,9 @@ export async function newProject(meta) {
   p.parties = [...lib.lib.parties.values()].map((x) => structuredClone(x));
   if (!p.parties.some((x) => x.id === p.meta.issuingPartyId) && p.parties[0]) p.meta.issuingPartyId = p.parties[0].id;
   await idb.put('projects', p.id, p);
+  const pending = app.route.pendingModule;
   await openProject(p.id);
-  navigate({ tab: 'sheets' });
+  if (pending !== 'panel') navigate({ tab: 'sheets' });
 }
 
 export async function deleteProject(id) {

@@ -69,7 +69,11 @@ async function firstRun(st) {
     changes.push({ coll: 'meta', id: 'settings', value: structuredClone(DEFAULT_SETTINGS) });
     changes.push({ coll: 'meta', id: 'initialised', value: { at: new Date().toISOString(), seed: 1 } });
   }
-  for (const t of BUILTIN_TYPICALS) if (!lib.typicals.has(t.id)) changes.push({ coll: 'typicals', id: t.id, value: structuredClone(t) });
+  // Built-in typicals are read only, so a newer built-in version simply replaces the stored one.
+  for (const t of BUILTIN_TYPICALS) {
+    const have = lib.typicals.get(t.id);
+    if (!have || (have.builtin && (have.version || 1) < t.version)) changes.push({ coll: 'typicals', id: t.id, value: structuredClone(t) });
+  }
   if (!lib.parties.size) {
     // Profiles kept by Redline MVP 1 (in the old 'library' store) move here unchanged.
     const old = await idb.get('library', 'parties').catch(() => null);

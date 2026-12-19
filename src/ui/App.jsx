@@ -6,12 +6,13 @@ import { Register } from './Register.jsx';
 import { Issue } from './Issue.jsx';
 import { ProjectSettings } from './ProjectSettings.jsx';
 import { Library } from './library/Library.jsx';
+import { PanelDesigner, PANEL_STEPS } from './panel/Panel.jsx';
 import { Modal, confirmBox, choiceBox } from './common.jsx';
 import { pickFiles } from '../storage/besfile.js';
 
 const MODULES = [
   { id: 'redline', label: 'Redline & As-built', ready: true },
-  { id: 'panel', label: 'Panel Designer' },
+  { id: 'panel', label: 'Panel Designer', ready: true },
   { id: 'loop', label: 'Loop & SLD' },
   { id: 'advisor', label: 'Project Advisor' },
   { id: 'library', label: 'Library', ready: true },
@@ -49,7 +50,7 @@ export function App() {
         </div>
         <nav class="modules" aria-label="Modules">
           {MODULES.map((m) => m.ready
-            ? <button class={`module on ${(m.id === 'library') === (route.screen === 'library') ? 'current' : ''}`} data-module={m.id} onClick={() => navigate({ screen: m.id === 'library' ? 'library' : project ? 'project' : 'home' })}>{m.label}</button>
+            ? <button class={`module on ${currentModule(route) === m.id ? 'current' : ''}`} data-module={m.id} onClick={() => openModule(m.id, project)}>{m.label}</button>
             : <span class="module soon" title="Planned: built in a later step">{m.label}<small> soon</small></span>)}
         </nav>
         <span class="grow" />
@@ -59,9 +60,16 @@ export function App() {
         <>
           <div class="projbar">
             <b class="projname">{project.meta.number} {project.meta.name}</b>
-            <nav class="tabs" role="tablist">
-              {TABS.map((t) => <button role="tab" aria-selected={route.tab === t.id} class={route.tab === t.id ? 'on' : ''} onClick={() => navigate({ tab: t.id })}>{t.label}{t.id === 'register' ? <CountBadge /> : null}</button>)}
-            </nav>
+            {route.tab === 'panel' ? (
+              <nav class="tabs" role="tablist" aria-label="Panel Designer steps">
+                {PANEL_STEPS.map((t, i) => <button role="tab" aria-selected={(route.pstep || 'panels') === t.id} class={(route.pstep || 'panels') === t.id ? 'on' : ''} onClick={() => navigate({ tab: 'panel', pstep: t.id })} data-pstep={t.id}><small class="stepno">{i + 1}</small> {t.label}</button>)}
+                <button role="tab" aria-selected={false} onClick={() => navigate({ tab: 'project' })}>Project</button>
+              </nav>
+            ) : (
+              <nav class="tabs" role="tablist">
+                {TABS.map((t) => <button role="tab" aria-selected={route.tab === t.id} class={route.tab === t.id ? 'on' : ''} onClick={() => navigate({ tab: t.id })}>{t.label}{t.id === 'register' ? <CountBadge /> : null}</button>)}
+              </nav>
+            )}
           </div>
           <main class={`main tab-${route.tab}`}>
             {route.tab === 'sheets' && <Sheets />}
@@ -69,12 +77,26 @@ export function App() {
             {route.tab === 'register' && <Register />}
             {route.tab === 'issue' && <Issue />}
             {route.tab === 'project' && <ProjectSettings />}
+            {route.tab === 'panel' && <PanelDesigner />}
           </main>
         </>
       )}
       <div class="toasts" aria-live="polite">{toasts.map((t) => <div class={`toast ${t.kind}`} onClick={() => { app.toasts = app.toasts.filter((x) => x.id !== t.id); navigate({}); t.onClick?.(); }} role={t.onClick ? 'button' : undefined} data-testid={t.onClick ? 'toast-action' : undefined}>{t.message}</div>)}</div>
     </div>
   );
+}
+
+function currentModule(route) {
+  if (route.screen === 'library') return 'library';
+  if (route.screen === 'project' && route.tab === 'panel') return 'panel';
+  return 'redline';
+}
+
+function openModule(id, project) {
+  if (id === 'library') { navigate({ screen: 'library' }); return; }
+  if (!project) { navigate({ screen: 'home', pendingModule: id }); if (id === 'panel') toast('Open or create a project first; Panel Designer works inside a project.', 'info'); return; }
+  if (id === 'panel') navigate({ screen: 'project', tab: 'panel' });
+  else navigate({ screen: 'project', tab: app.route.tab === 'panel' ? 'sheets' : app.route.tab });
 }
 
 function CountBadge() {
