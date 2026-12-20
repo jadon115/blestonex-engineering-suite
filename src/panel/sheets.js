@@ -7,6 +7,7 @@ import { circlePath } from '../core/geometry.js';
 import { formatDate } from '../core/model.js';
 import { needsOf } from './allocate.js';
 import { isNum } from './model.js';
+import { wireMarking } from './derive.js';
 
 export const SIZES = { A4: [297, 210], A3: [420, 297] };
 const INK = '#111', GREY = '#666', LIGHT = '#bbb';
@@ -29,6 +30,17 @@ const text = (x, y, t, size = 2.5, extra = {}) => ({ type: 'text', x: r(x), y: r
 const dot = (x, y, rad = 0.55) => ({ type: 'path', d: circlePath(x, y, rad), fill: INK, stroke: 'none', width: 0 });
 const ring = (x, y, rad = 0.9) => ({ type: 'path', d: circlePath(x, y, rad), stroke: INK, width: 0.25, fill: '#ffffff' });
 function r(v) { return Math.round(v * 1000) / 1000; }
+
+const MARK = 1.5;
+/**
+ * Wire mark written along a vertical wire (reads bottom to top), centred between y0 and y1 (y0 < y1).
+ * side 'left' puts it just left of the wire, 'right' just right of it. Shrinks to fit the gap.
+ */
+function wireMark(out, mark, wx, y0, y1, side = 'left') {
+  if (!mark && mark !== 0) return;
+  const bx = side === 'left' ? wx - 0.7 : wx + 0.7 + MARK * 0.78;
+  out.push(text(bx, (y0 + y1) / 2, mark, MARK, { anchor: 'middle', rot: 90, maxW: Math.max(2, y1 - y0) }));
+}
 
 /** Geometry of a sheet of the given size. */
 export function frameOf(size = 'A4') {
@@ -54,7 +66,7 @@ function symbol(id, std, at, s = 0.7) {
 function drawLoop(out, L, x, w, Y, std, panel, opts) {
   const v = L.values;
   const exp = L.exp;
-  const wireOf = (from, to) => exp.wires.find((k) => k.from === from && k.to === to) || {};
+  const wireOf = (from, to) => { const k = exp.wires.find((x) => x.from === from && x.to === to); return k ? { ...k, mark: wireMarking(k) } : {}; };
   const size = (mm2) => (isNum(mm2) ? mm2.toFixed(mm2 < 1 ? 2 : 1) : '');
   const cx = x + w / 2;
   const bw = 44, bx = cx - bw / 2;
@@ -81,19 +93,26 @@ function drawLoop(out, L, x, w, Y, std, panel, opts) {
   const ws = wireOf(`${v.barrier}:${v.supPlus}`, v.pos24), wn = wireOf(`${v.barrier}:${v.supMinus}`, v.pos0);
   out.push(text(xs.sp - 0.6, Y.bTop - 4, `${ws.colour || ''} ${size(ws.mm2)}`.trim(), 1.6, { anchor: 'end' }));
   out.push(text(xs.sn + 0.6, Y.bTop - 4, `${wn.colour || ''} ${size(wn.mm2)}`.trim(), 1.6));
+  const mTop = Y.rail0 + 2, mBot = Y.bTop - 6.5;
+  wireMark(out, ws.mark, xs.sp, mTop, mBot, 'left');
+  wireMark(out, wn.mark, xs.sn, mTop, mBot, 'right');
   // outputs up to the receiver (crossing the rails without a connection)
   out.push(line([[xs.op, Y.bTop - 0.9], [xs.op, Y.rxTop + Y.rxH]]), line([[xs.on, Y.bTop - 0.9], [xs.on, Y.rxTop + Y.rxH]]));
   const wo1 = wireOf(`${v.barrier}:${v.outPlus}`, `${v.receiver}:${v.rxPlus}`), wo2 = wireOf(`${v.barrier}:${v.outMinus}`, `${v.receiver}:${v.rxMinus}`);
   out.push(text(xs.op - 0.6, Y.bTop - 4, `${wo1.colour || ''} ${size(wo1.mm2)}`.trim(), 1.6, { anchor: 'end' }));
   out.push(text(xs.on + 0.6, Y.bTop - 4, `${wo2.colour || ''} ${size(wo2.mm2)}`.trim(), 1.6));
-  if (wo1.cable) out.push(text((xs.op + xs.on) / 2, Y.rail0 + 4, wo1.cable.toUpperCase(), 1.5, { anchor: 'middle', color: GREY }));
+  wireMark(out, wo1.mark, xs.op, mTop, mBot, 'left');
+  wireMark(out, wo2.mark, xs.on, mTop, mBot, 'right');
+  if (wo1.cable) out.push(text(xs.on + 1.2, Y.rxTop + Y.rxH + 3.6, wo1.cable.toUpperCase(), 1.5, { color: GREY }));
   // inputs down to the terminal strip
   const tY = Y.strip;
   const t1 = Number(v.t1), t2 = Number.isFinite(t1) ? t1 + 1 : '?';
   out.push(line([[xs.ip, Y.bBot + 0.9], [xs.ip, tY - 0.9]]), line([[xs.inn, Y.bBot + 0.9], [xs.inn, tY - 0.9]]));
   const wi1 = wireOf(`${v.strip}:${v.t1}`, `${v.barrier}:${v.inPlus}`), wi2 = wireOf(`${v.strip}:${t2}`, `${v.barrier}:${v.inMinus}`);
-  out.push(text(xs.ip - 0.6, (Y.bBot + tY) / 2 + 2, `${wi1.colour || ''} ${size(wi1.mm2)}`.trim(), 1.6, { anchor: 'end' }));
-  out.push(text(xs.inn + 0.6, (Y.bBot + tY) / 2 + 2, `${wi2.colour || ''} ${size(wi2.mm2)}`.trim(), 1.6));
+  out.push(text(xs.ip - 0.6, Y.bBot + 6.5, `${wi1.colour || ''} ${size(wi1.mm2)}`.trim(), 1.6, { anchor: 'end' }));
+  out.push(text(xs.inn + 0.6, Y.bBot + 6.5, `${wi2.colour || ''} ${size(wi2.mm2)}`.trim(), 1.6));
+  wireMark(out, wi1.mark, xs.ip, Y.bBot + 8.5, tY - 2.5, 'left');
+  wireMark(out, wi2.mark, xs.inn, Y.bBot + 8.5, tY - 2.5, 'right');
   // strip terminals: IEC terminal circles with the number beside
   out.push(ring(xs.ip, tY), ring(xs.inn, tY));
   out.push(text(xs.ip - 1.3, tY + 0.8, v.t1, 2.0, { anchor: 'end' }), text(xs.inn + 1.3, tY + 0.8, t2, 2.0));
@@ -124,8 +143,8 @@ function schematicPage(F, loops, ctx) {
   const n = loops.length;
   const per = ctx.perSheet;
   const w = (F.x1 - F.x0 - 14) / per;
-  const Y = { rxTop: F.top + 6, rxH: 13, rail24: F.top + 28, rail0: F.top + 34, bTop: F.top + 48, bH: 22 };
-  Y.bBot = Y.bTop + Y.bH; Y.strip = Y.bBot + 22; Y.cable = Y.strip + 12; Y.field = Y.strip + 34;
+  const Y = { rxTop: F.top + 4, rxH: 13, rail24: F.top + 25, rail0: F.top + 31, bTop: F.top + 56, bH: 22 };
+  Y.bBot = Y.bTop + Y.bH; Y.strip = Y.bBot + 26; Y.cable = Y.strip + 12; Y.field = Y.strip + 33;
   const { panel } = ctx;
   // rails across the sheet with their potential names
   out.push(line([[F.x0 + 2, Y.rail24], [F.x1 - 2, Y.rail24]], 0.35), line([[F.x0 + 2, Y.rail0], [F.x1 - 2, Y.rail0]], 0.35));

@@ -29,7 +29,7 @@ export function SheetSvg({ sheet, party }) {
         if (p.type === 'text') {
           const est = textWidth(p.text, p.size);
           const fit = p.maxW && est > p.maxW ? { textLength: p.maxW, lengthAdjust: 'spacingAndGlyphs' } : {};
-          return <text x={p.x} y={p.y} font-size={p.size} fill={p.color} text-anchor={p.anchor === 'middle' ? 'middle' : p.anchor === 'end' ? 'end' : 'start'} font-weight={p.bold ? 700 : 400} class="mk-text" {...fit}>{p.text}</text>;
+          return <text x={p.x} y={p.y} font-size={p.size} fill={p.color} text-anchor={p.anchor === 'middle' ? 'middle' : p.anchor === 'end' ? 'end' : 'start'} font-weight={p.bold ? 700 : 400} class="mk-text" transform={p.rot ? `rotate(${-p.rot} ${p.x} ${p.y})` : undefined} {...fit}>{p.text}</text>;
         }
         if (p.type === 'logo') return logoHref ? <image href={logoHref} x={p.x} y={p.y} width={p.w} height={p.h} preserveAspectRatio="xMidYMid meet" /> : <text x={p.x + p.w / 2} y={p.y + p.h / 2} font-size="2" text-anchor="middle" fill="#999">logo</text>;
         return null;

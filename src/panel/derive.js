@@ -155,7 +155,6 @@ export function derivePanel(project, panelId, lib) {
     if (chans.has(k)) errors.push(`${rx.tag} channel ${a.channel} is used by ${chans.get(k)} and ${L.row.tag}`); else chans.set(k, L.row.tag);
   }
   if (!rows.length) warnings.push('The I/O list is empty');
-  if (loops.some((L) => L.typ?.parts?.some((p) => /NOT confirmed/i.test(p.description || '')))) warnings.push('RN221N order code RN221N-8L1B is taken from a vendor drawing and not confirmed on the E+H site: confirm it before ordering');
 
   const boq = deriveBoq(project, panel, loops, cableUse, finder, lib);
   for (const w of boq.warnings) warnings.push(w);

@@ -202,7 +202,7 @@ describe('BOQ', () => {
     expect(rn).toMatchObject({ qty: 4, unresolved: true, unitPrice: null });
     expect(d.boq.unpriced).toBe(1);
     expect(d.boq.total).toBe(16000 + 4 * 1000 + 287000 + 360000);
-    expect(d.warnings.join('\n')).toMatch(/RN221N-8L1B .* not confirmed/);
+    expect(d.warnings.join('\n')).not.toMatch(/not confirmed/); // order code accepted as the working assumption
     // manual line needs a reason; price override wins
     panel.manualLines = [{ id: 'm1', description: 'Cable ties', qty: 2, unit: 'pack', price: 1500, reason: '' }];
     d = derivePanel(p, panel.id, L);
@@ -303,6 +303,12 @@ describe('sheets and PDF', () => {
       expect(texts.some((x) => x.text === `${sh.number} / ${a4.sheets.length}`)).toBe(true);
       for (const t of texts) { expect(t.x).toBeGreaterThanOrEqual(0); expect(t.x).toBeLessThanOrEqual(sh.W); expect(t.y).toBeLessThanOrEqual(sh.H); }
     }
+    // wire marks drawn along the panel wires on the schematic (decided 20 Dec 2026), same text as the wire list
+    const sch = a4.sheets.find((s) => s.kind === 'schematic');
+    const marks = sch.prims.filter((x) => x.type === 'text' && x.rot === 90).map((x) => x.text);
+    const panelWires = d.wires.filter((w) => w.rowId === p.ioPoints[0].id && !/^QIT/.test(w.from)).map((w) => w.mark);
+    expect(panelWires).toHaveLength(6);
+    for (const m of panelWires) expect(marks).toContain(m);
     // the index lists every sheet with its page
     const idx = a4.sheets[0].prims.filter((x) => x.type === 'text').map((x) => x.text);
     expect(idx).toContain('Wire list (3/3)');

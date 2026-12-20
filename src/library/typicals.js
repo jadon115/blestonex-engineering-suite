@@ -81,7 +81,7 @@ export const RN221N_LOOP = Object.freeze({
   id: 'typ_rn221n_loop',
   builtin: true,
   name: 'RN221N active barrier, 4-20 mA measurement loop',
-  version: 2, // 2: field cable core colours are parameters (Panel Designer fills them from the cable)
+  version: 3, // 2: field cable core colours are parameters (Panel Designer fills them from the cable); 3: order code accepted
   drawing: 'rn221n-loop',
   description: 'A 2-wire transmitter powered through an E+H RN221N active barrier; the barrier output feeds a PLC or analyser current input through a terminal strip.',
   sources: [
@@ -116,7 +116,7 @@ export const RN221N_LOOP = Object.freeze({
   ],
   rules: [{ kind: 'lessThan', a: 'low', b: 'high', message: 'Range low must be below range high' }],
   parts: [
-    { manufacturer: 'Endress+Hauser', partNumber: 'RN221N-8L1B', description: 'Active barrier RN221N, 1 channel. Order code copied from the reference drawing and NOT confirmed on the E+H site (distributors now list the RN22 family, e.g. RN22-8L1B): confirm with E+H before ordering', qty: '1', tag: '{barrier}' },
+    { manufacturer: 'Endress+Hauser', partNumber: 'RN221N-8L1B', description: 'Active barrier RN221N, 1 channel, 24 V DC. Order code as on the reference drawing (accepted as the working assumption)', qty: '1', tag: '{barrier}' },
     { manufacturer: '', partNumber: '', description: 'Feed-through terminal block (choose from catalogue)', qty: '2', tag: '{strip}' },
   ],
   terminals: [

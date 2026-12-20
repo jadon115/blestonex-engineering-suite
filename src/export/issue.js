@@ -1,6 +1,6 @@
 // Builds the redline PDF and the as-built reissue with pdf-lib.
 // Runs in the browser and in Node (tests), so it takes bytes in and gives bytes out.
-import { PDFDocument, rgb } from '@cantoo/pdf-lib';
+import { PDFDocument, rgb, degrees } from '@cantoo/pdf-lib';
 import fontkit from '@cantoo/fontkit';
 import { sheetPrimitives, RED } from '../core/marks.js';
 import { formatDate, sheetRevisionRows, locationOf } from '../core/model.js';
@@ -101,10 +101,14 @@ export function drawPrims(page, prims, L, fonts) {
       let size = p.size * s;
       let w = font.widthOfTextAtSize(p.text, size);
       if (p.maxW && w > p.maxW * s) { size *= (p.maxW * s) / w; w = p.maxW * s; } // shrink to fit its box
-      let x = baseX + p.x * s;
-      if (p.anchor === 'middle') x -= w / 2;
-      else if (p.anchor === 'end') x -= w;
-      page.drawText(p.text, { x, y: baseY - p.y * s, size, font, color: hexToRgb(p.color) });
+      let x = baseX + p.x * s, y = baseY - p.y * s;
+      const shift = p.anchor === 'middle' ? w / 2 : p.anchor === 'end' ? w : 0;
+      if (p.rot === 90) { // reads bottom to top, rotated about its anchor point
+        page.drawText(p.text, { x, y: y - shift, size, font, color: hexToRgb(p.color), rotate: degrees(90) });
+        continue;
+      }
+      x -= shift;
+      page.drawText(p.text, { x, y, size, font, color: hexToRgb(p.color) });
     }
   }
 }
