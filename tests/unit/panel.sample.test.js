@@ -1,6 +1,6 @@
 // Private check against a real vendor measurement sheet (four RN221N loops on one page). The sheet and the
 // values to expect are in tests/fixtures/sample.local.json, which is never committed. Skipped without it.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import fs from 'node:fs';
 import { SAMPLE, hasSample, openPdf } from '../helpers/sample.js';
 import { createProject } from '../../src/core/model.js';
@@ -13,14 +13,18 @@ const P = SAMPLE?.panel;
 const run = hasSample && P ? describe : describe.skip;
 
 run('vendor measurement sheet rebuilt by Panel Designer', () => {
-  const lib = { items: new Map(), typicals: new Map([[RN221N_LOOP.id, structuredClone(RN221N_LOOP)]]) };
-  const project = createProject({ number: 'TEST' });
-  const panel = createPanel({ tag: '+MEAS1', barrierStart: 1, cableStart: P.cable.start, strips: { AI: { tag: P.strip, start: P.firstTerminal } }, multiCable: { type: P.cable.type, cores: P.cable.cores, mm2: P.cable.mm2, itemId: '' } });
-  panel.receivers.push(createReceiver({ tag: '-A1', channels: 8 }));
-  project.assemblies.push(panel);
-  for (const t of P.loops) project.ioPoints.push(createIoRow({ assemblyId: panel.id, tag: t, description: t, fieldLocation: 'field' }));
-  allocatePanel(project, panel.id, lib);
-  const d = derivePanel(project, panel.id, lib);
+  // built in beforeAll: the describe body also runs when skipped (no fixture), so it must not touch P
+  let lib, project, panel, d;
+  beforeAll(() => {
+    lib = { items: new Map(), typicals: new Map([[RN221N_LOOP.id, structuredClone(RN221N_LOOP)]]) };
+    project = createProject({ number: 'TEST' });
+    panel = createPanel({ tag: '+MEAS1', barrierStart: 1, cableStart: P.cable.start, strips: { AI: { tag: P.strip, start: P.firstTerminal } }, multiCable: { type: P.cable.type, cores: P.cable.cores, mm2: P.cable.mm2, itemId: '' } });
+    panel.receivers.push(createReceiver({ tag: '-A1', channels: 8 }));
+    project.assemblies.push(panel);
+    for (const t of P.loops) project.ioPoints.push(createIoRow({ assemblyId: panel.id, tag: t, description: t, fieldLocation: 'field' }));
+    allocatePanel(project, panel.id, lib);
+    d = derivePanel(project, panel.id, lib);
+  });
 
   it('allocates the same barriers, terminals, cable and core colours as the vendor sheet', () => {
     expect(d.errors).toEqual([]);
