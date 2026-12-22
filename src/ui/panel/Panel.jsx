@@ -59,7 +59,7 @@ export function PanelDesigner() {
   );
 }
 
-function PanelPicker({ panels, panel }) {
+export function PanelPicker({ panels, panel }) {
   if (panels.length < 2) return <p class="small muted panel-current">Panel <b>{panel.tag}</b> {panel.name}</p>;
   return (
     <label class="row small panel-current">Panel
@@ -102,7 +102,7 @@ function PanelsStep() {
         <h2 class="grow">Panels</h2>
         <button class="primary" onClick={add} data-testid="add-panel">Add panel</button>
       </div>
-      {!panels.length && <div class="card"><p>Panel Designer turns an I/O list into schematic sheets, a terminal plan, a cable schedule, a wire list and a priced BOQ.</p><ol class="small"><li>Add a panel and its PLC card or analyser.</li><li>Enter or import the I/O list.</li><li>Check the typical for each signal, then Allocate.</li><li>Check the sheets, then issue a branded PDF.</li></ol><p class="small muted">First version: the RN221N 4-20 mA measurement loop is the only typical with a drawing. Other signals are listed but not drawn yet.</p></div>}
+      {!panels.length && <div class="card"><p>Panel Designer turns an I/O list into schematic sheets, a terminal plan, a cable schedule, a wire list and a priced BOQ.</p><ol class="small"><li>Add a panel and its PLC card or analyser.</li><li>Enter or import the I/O list.</li><li>Check the typical for each signal, then Allocate.</li><li>Check the sheets, then issue a branded PDF.</li></ol><p class="small muted">Drawn so far: 4-20 mA inputs, through an RN221N barrier or straight to the PLC card. Other signals are listed but not drawn yet.</p></div>}
       {panels.length > 0 && (
         <div class="panel-cards">
           {panels.map((p) => (
@@ -124,7 +124,7 @@ function PanelEditor({ panel, project, lib }) {
     const n = rowsOf(project, panel.id).length;
     if (!(await confirmBox({ title: 'Delete panel', message: `Delete panel ${panel.tag} with its ${n} I/O row(s) and its cables? Ctrl+Z undoes it.`, okLabel: 'Delete', danger: true }))) return;
     commit((p) => {
-      p.assemblies = p.assemblies.filter((a) => a.id !== panel.id);
+      p.assemblies = p.assemblies.filter((a) => a.id !== panel.id && !(a.type === 'jb' && a.assemblyId === panel.id));
       p.ioPoints = p.ioPoints.filter((r) => r.assemblyId !== panel.id);
       p.cables = p.cables.filter((c) => c.assemblyId !== panel.id);
     });
@@ -134,6 +134,7 @@ function PanelEditor({ panel, project, lib }) {
   return (
     <div class="card panel-editor" data-testid="panel-editor">
       <div class="row"><h3 class="grow">Panel {panel.tag}</h3><button class="danger ghost" onClick={del}>Delete panel</button></div>
+      <label class="row small"><input type="checkbox" checked={!!panel.byOthers} onChange={(e) => { const on = e.currentTarget.checked; set('By others', (pn) => { pn.byOthers = on; }); }} data-testid="panel-by-others" /> Existing panel by others: type its terminals and channels from the client's drawing. BES draws loop sheets for it, but no schematics, and leaves the panel itself out of the BOQ.</label>
       <div class="grid4">
         {F({ label: "Location tag (+)", k: "tag", 'data-testid': "panel-tag" })}
         {F({ label: "Structure on sheets (=)", k: "structure", hint: "Printed as =STRUCTURE/sheet.column" })}
@@ -147,6 +148,7 @@ function PanelEditor({ panel, project, lib }) {
       <div class="grid4">
         <label class="field"><span>Enclosure</span><ItemSelect lib={lib} project={project} categories={['enclosure']} value={panel.enclosureItemId} onChange={(v) => set('Enclosure', (pn) => { pn.enclosureItemId = v; })} /></label>
         <label class="field"><span>Terminal block for the typicals</span><ItemSelect lib={lib} project={project} categories={['terminal']} value={panel.terminalItemId} onChange={(v) => set('Terminal item', (pn) => { pn.terminalItemId = v; })} /></label>
+        <label class="field"><span>Fused terminal block for the typicals</span><ItemSelect lib={lib} project={project} categories={['terminal']} value={panel.fuseTerminalItemId} onChange={(v) => set('Fused terminal item', (pn) => { pn.fuseTerminalItemId = v; })} label="Fused terminal block" /></label>
         <label class="field"><span>Spare terminals and channels %</span><NumInput value={panel.sparePct} onCommit={(v) => set('Spare', (pn) => { pn.sparePct = v ?? 0; })} /></label>
         <label class="field"><span>Barrier tags</span><div class="row"><TextInput class="narrow" value={panel.barrierPrefix} onCommit={(v) => set('Barrier prefix', (pn) => { pn.barrierPrefix = v; })} aria-label="Barrier prefix" /><span class="small muted">from</span><NumInput class="narrow" value={panel.barrierStart} onCommit={(v) => set('Barrier start', (pn) => { pn.barrierStart = v ?? 1; })} aria-label="First barrier number" /></div></label>
       </div>
@@ -172,7 +174,7 @@ function PanelEditor({ panel, project, lib }) {
           </div></fieldset>
         ))}
       </div>
-      <div class="row small"><span>Cable tags</span><TextInput class="narrow" value={panel.cablePrefix} onCommit={(v) => set('Cable prefix', (pn) => { pn.cablePrefix = v; })} aria-label="Cable prefix" /><span class="muted">from</span><NumInput class="narrow" value={panel.cableStart} onCommit={(v) => set('Cable start', (pn) => { pn.cableStart = v ?? 1; })} aria-label="First cable number" data-testid="cable-start" /></div>
+      <div class="row small"><span>Cable tags</span><TextInput class="narrow" value={panel.cablePrefix} onCommit={(v) => set('Cable prefix', (pn) => { pn.cablePrefix = v; })} aria-label="Cable prefix" /><span class="muted">from</span><NumInput class="narrow" value={panel.cableStart} onCommit={(v) => set('Cable start', (pn) => { pn.cableStart = v ?? 1; })} aria-label="First cable number" data-testid="cable-start" /><span class="muted">, instrument to junction box from</span><NumInput class="narrow" value={panel.spurStart ?? 101} onCommit={(v) => set('Junction box cable start', (pn) => { pn.spurStart = v ?? 101; })} aria-label="First instrument cable number" /></div>
 
       <Receivers panel={panel} project={project} lib={lib} />
     </div>

@@ -2,7 +2,7 @@
 // the loops (typical + values), terminal plan, wire list with markings, cable usage, problems and BOQ.
 import { expandTypical, checkValues, defaultValues } from '../library/typicals.js';
 import { itemKey } from '../library/model.js';
-import { rowsOf, cablesOf, typicalFor, typicalSignal, pinName, rowProblems, isNum } from './model.js';
+import { rowsOf, cablesOf, jbsOf, typicalFor, typicalSignal, pinName, rowProblems, isNum } from './model.js';
 import { getTypical, needsOf } from './allocate.js';
 
 /** Parameter values a row gives its typical. Only keys the typical declares are set; row overrides win. */
@@ -38,6 +38,30 @@ export function wireMarking(w) {
   return `${w.from} / ${w.to}`;
 }
 
+/**
+ * Send a loop's field wires through its junction box: instrument -> box terminal in the short cable, box
+ * terminal -> panel strip in the multi-core cable. Changes L.exp.wires and returns what the box holds.
+ */
+function routeViaBox(L, jb, cable, spur) {
+  const a = L.row.alloc;
+  const onStrip = new Set(L.exp.terminals.map((t) => `${t.strip}:${t.number}`));
+  const cores = [];
+  const wires = [];
+  for (const w of L.exp.wires) {
+    if (w.cable !== cable.tag) { wires.push(w); continue; }
+    const k = cores.length;
+    const [inst, term] = onStrip.has(w.to) ? [w.from, w.to] : [w.to, w.from];
+    const number = a.jt1 + k, at = `${jb.strip}:${number}`;
+    const colour = spur.coreColours?.[k] || '?';
+    wires.push({ ...w, from: inst, to: at, colour, mm2: spur.mm2 ?? null, cable: spur.tag }, { ...w, from: at, to: term, mm2: cable.mm2 ?? null });
+    cores.push({ number, purpose: L.exp.terminals.find((t) => `${t.strip}:${t.number}` === term)?.purpose || L.row.tag, field: { cable: spur.tag, colour, to: inst }, panel: { cable: cable.tag, colour: w.colour, to: term } });
+  }
+  L.exp.wires = wires;
+  const screen = jb.screens ? a.jt1 + cores.length : null;
+  if (screen !== null) cores.push({ number: screen, purpose: `${L.row.tag} screen`, field: { cable: spur.tag, colour: 'screen', to: L.row.tag }, panel: { cable: cable.tag, colour: 'screen', to: 'screens joined' }, screen: true });
+  return { jb, spur, cable, terminals: cores, screen };
+}
+
 /** Library-like lookup of catalogue items: project copies first, then the live library. */
 function itemFinder(project, lib) {
   const byKey = new Map(), byId = new Map();
@@ -54,8 +78,16 @@ export function derivePanel(project, panelId, lib) {
   const panel = (project.assemblies || []).find((a) => a.id === panelId);
   if (!panel) return null;
   const rows = rowsOf(project, panelId);
-  const cables = cablesOf(project, panelId);
+  // the ends of junction box cables follow the box and the instrument, so a renamed tag never leaves an old one behind
+  const boxTag = (id) => jbsOf(project, panelId).find((j) => j.id === id)?.tag;
+  const cables = cablesOf(project, panelId).map((c) => {
+    if (c.jbId) return { ...c, to: boxTag(c.jbId) ?? c.to };
+    const row = c.spurFor && rowsOf(project, panelId).find((r) => r.id === c.spurFor);
+    return row ? { ...c, from: boxTag(row.jbId) ?? c.from, to: row.tag || c.to } : c;
+  });
   const ctx = { cables };
+  const jbs = jbsOf(project, panelId);
+  const how = panel.byOthers ? "type it from the client's drawing in Allocation" : 'press Allocate';
   const errors = [], warnings = [];
   const rowIssues = rowProblems(rows);
   const finder = itemFinder(project, lib);
@@ -79,13 +111,60 @@ export function derivePanel(project, panelId, lib) {
       for (const m of checkValues(typ, values)) problems.push({ level: 'error', message: m });
       const need = needsOf(typ);
       const a = row.alloc || {};
-      if (need.barrier && !a.barrier) problems.push({ level: 'error', message: 'Not allocated: no barrier tag (press Allocate)' });
-      if (need.terminals && !(a.strip && a.t1)) problems.push({ level: 'error', message: 'Not allocated: no terminals (press Allocate)' });
+      if (need.barrier && !a.barrier) problems.push({ level: 'error', message: `Not allocated: no barrier tag (${how})` });
+      if (need.terminals && !(a.strip && a.t1)) problems.push({ level: 'error', message: `Not allocated: no terminals (${how})` });
       if (need.receiver && !a.receiverId) problems.push({ level: 'error', message: 'No receiver channel' });
-      if (need.cable && !a.cableId) problems.push({ level: 'error', message: 'Not allocated: no cable (press Allocate)' });
+      const cable = cables.find((c) => c.id === a.cableId);
+      if (need.cable && !cable) problems.push({ level: 'error', message: 'Not allocated: no cable (press Allocate)' });
+      if (row.ex && typ.ex === 'never') problems.push({ level: 'error', message: `Ex i loop with no barrier: "${typ.name}" cannot be used for it` });
+      if (row.ex && typ.ex === 'card') problems.push({ level: 'warning', message: 'Ex i loop with no barrier: correct only if the PLC card itself has certified Ex i inputs' });
+      if (typ.wiring === '2-wire' && row.wiring === '4-wire') problems.push({ level: 'error', message: 'The row is 4-wire, but its typical is for 2-wire transmitters' });
     }
-    return { row, typ, typicalId, typicalSource: source, values, exp, problems, sheet: null, column: null };
+    return { row, typ, typicalId, typicalSource: source, values, exp, problems, via: null, sheet: null, column: null };
   });
+
+  // ---- field wires: size from the cable, and the way through a junction box ----
+  for (const L of loops) {
+    if (!L.exp || !needsOf(L.typ).cable) continue;
+    const a = L.row.alloc || {};
+    const cable = cables.find((c) => c.id === a.cableId);
+    const err = (message) => L.problems.push({ level: 'error', message });
+    if (!cable) continue;
+    if (cable.spurFor) { err(`Cable ${cable.tag} is a junction box cable, not a cable to the panel`); continue; }
+    for (const w of L.exp.wires) if (w.cable === cable.tag && isNum(cable.mm2)) w.mm2 = cable.mm2;
+    if (!L.row.jbId) { if (cable.jbId) err(`Cable ${cable.tag} runs to a junction box, but this loop goes straight to the panel (press Allocate)`); continue; }
+    const jb = jbs.find((j) => j.id === L.row.jbId);
+    if (!jb) { err('Its junction box was deleted: choose another'); continue; }
+    if (cable.jbId !== jb.id) { err(`Cable ${cable.tag} does not run to ${jb.tag} (press Allocate)`); continue; }
+    const spur = cables.find((c) => c.id === a.spurId);
+    if (!spur || !Number.isInteger(a.jt1)) { err(`Not allocated: no terminals in ${jb.tag} (press Allocate)`); continue; }
+    L.via = routeViaBox(L, jb, cable, spur);
+  }
+
+  // ---- junction boxes: terminals with the instrument side and the panel side ----
+  const boxes = jbs.map((jb) => {
+    const list = [];
+    const byNo = new Map();
+    for (const L of loops) for (const t of L.via?.jb.id === jb.id ? L.via.terminals : []) {
+      if (byNo.has(t.number)) { L.problems.push({ level: 'error', message: `Terminal ${jb.strip}:${t.number} is also used by ${byNo.get(t.number)}` }); continue; }
+      byNo.set(t.number, L.row.tag);
+      list.push({ ...t, rowId: L.row.id, rowTag: L.row.tag, spare: false });
+    }
+    list.sort((x, y) => x.number - y.number);
+    const nSpare = Math.ceil((list.length * (Number(panel.sparePct) || 0)) / 100);
+    let last = list.at(-1)?.number || 0;
+    for (let k = 0; k < nSpare; k++) list.push({ number: ++last, purpose: 'spare', field: null, panel: null, rowId: null, rowTag: '', spare: true });
+    if (isNum(jb.maxTerminals) && list.length > jb.maxTerminals) errors.push(`${jb.tag} holds ${jb.maxTerminals} terminals but needs ${list.length}${nSpare ? ` with ${nSpare} spare` : ''}`);
+    if (new Set(loops.filter((L) => L.via?.jb.id === jb.id).map((L) => !!L.row.ex)).size > 1) warnings.push(`${jb.tag} holds Ex i and other loops: keep their terminals apart (IEC 60079-14)`);
+    if (!list.length) warnings.push(`${jb.tag} is not used by any loop`);
+    return { jb, terminals: list, loops: loops.filter((L) => L.via?.jb.id === jb.id).length };
+  });
+  const stripOwner = new Map();
+  for (const jb of jbs) {
+    if (!String(jb.strip || '').trim()) errors.push(`${jb.tag} has no terminal strip name`);
+    else if (stripOwner.has(jb.strip)) errors.push(`Strip ${jb.strip} is in both ${stripOwner.get(jb.strip)} and ${jb.tag}`);
+    else stripOwner.set(jb.strip, jb.tag);
+  }
 
   // ---- terminals: every terminal the typicals create, with the wires on each side ----
   const termMap = new Map(); // "strip:number" -> terminal
@@ -114,9 +193,10 @@ export function derivePanel(project, panelId, lib) {
   const terminals = [...termMap.values()].sort((a, b) => a.strip.localeCompare(b.strip) || Number(a.number) - Number(b.number) || String(a.number).localeCompare(String(b.number)));
   // spares at the end of each strip
   const strips = [...new Set(terminals.map((t) => t.strip))];
+  for (const s of strips) if (stripOwner.has(s)) errors.push(`Strip ${s} is in both ${stripOwner.get(s)} and ${panel.tag}`);
   for (const s of strips) {
     const list = terminals.filter((t) => t.strip === s);
-    const nSpare = Math.ceil((list.length * (Number(panel.sparePct) || 0)) / 100);
+    const nSpare = panel.byOthers ? 0 : Math.ceil((list.length * (Number(panel.sparePct) || 0)) / 100);
     let last = Math.max(...list.map((t) => Number(t.number)).filter(Number.isFinite));
     for (let k = 0; k < nSpare && Number.isFinite(last); k++) terminals.push({ strip: s, number: ++last, purpose: 'spare', rowId: null, rowTag: '', internal: [], external: [], spare: true });
   }
@@ -127,11 +207,14 @@ export function derivePanel(project, panelId, lib) {
     const pairs = [];
     for (const L of loops) {
       const a = L.row.alloc || {};
-      if (a.cableId !== c.id || !L.typ) continue;
+      if (!L.typ || (a.cableId !== c.id && a.spurId !== c.id)) continue;
       const n = needsOf(L.typ).pairs || 1;
-      for (let k = 0; k < n; k++) { const p = Number(a.pair) + k; pairs.push({ pair: p, colours: [c.coreColours?.[2 * p], c.coreColours?.[2 * p + 1]], rowTag: L.row.tag }); }
+      const first = a.spurId === c.id ? 0 : Number(a.pair);
+      for (let k = 0; k < n; k++) { const p = first + k; pairs.push({ pair: p, colours: [c.coreColours?.[2 * p], c.coreColours?.[2 * p + 1]], rowTag: L.row.tag, ex: !!L.row.ex }); }
     }
     pairs.sort((x, y) => x.pair - y.pair);
+    pairs.forEach((p, i) => { if (i && pairs[i - 1].pair === p.pair) errors.push(`Cable ${c.tag} pair ${p.pair + 1} is used by both ${pairs[i - 1].rowTag} and ${p.rowTag}`); });
+    if (new Set(pairs.map((p) => p.ex)).size > 1) errors.push(`Cable ${c.tag} carries both Ex i and other loops: they need separate cables (IEC 60079-14)`);
     const usedCores = pairs.length * 2;
     const spareCores = Math.max(0, (Number(c.cores) || 0) - usedCores);
     if (usedCores > (Number(c.cores) || 0)) errors.push(`Cable ${c.tag} has ${c.cores} cores but carries ${pairs.length} pairs`);
@@ -156,9 +239,9 @@ export function derivePanel(project, panelId, lib) {
   }
   if (!rows.length) warnings.push('The I/O list is empty');
 
-  const boq = deriveBoq(project, panel, loops, cableUse, finder, lib);
+  const boq = deriveBoq(project, panel, loops, cableUse, finder, lib, boxes);
   for (const w of boq.warnings) warnings.push(w);
-  return { panel, rows, loops, terminals, wires, cables: cableUse, errors: [...new Set(errors)], warnings: [...new Set(warnings)], boq };
+  return { panel, rows, loops, terminals, wires, cables: cableUse, boxes, errors: [...new Set(errors)], warnings: [...new Set(warnings)], boq };
 }
 
 // ---------- BOQ ----------
@@ -169,7 +252,7 @@ function priceFrom(entry) {
 }
 
 /** BOQ lines derived from what is placed, plus the panel's manual lines. Prices only from the project's copies. */
-export function deriveBoq(project, panel, loops, cableUse, finder, lib) {
+export function deriveBoq(project, panel, loops, cableUse, finder, lib, boxes = []) {
   const lines = new Map(); // key -> line
   const warnings = [];
   const add = (key, base, qty, source) => {
@@ -190,18 +273,27 @@ export function deriveBoq(project, panel, loops, cableUse, finder, lib) {
       addItem(acc.itemId, Math.ceil(qty / per) * (Number(acc.qty) || 1), `accessory of ${it.partNumber}`);
     }
   };
-  for (const L of loops) {
+  // a panel by others is not supplied here: only its field cables and junction boxes are counted
+  if (!panel.byOthers) for (const L of loops) {
     if (!L.exp) continue;
     for (const p of L.exp.parts) {
       if (!p.qty) continue;
       let id = p.partNumber ? finder.idByKey(p.manufacturer, p.partNumber) : null;
-      if (!p.partNumber && /terminal/i.test(p.description || '') && panel.terminalItemId) id = panel.terminalItemId;
+      if (!p.partNumber && /terminal/i.test(p.description || '')) id = (/fuse/i.test(p.description) ? panel.fuseTerminalItemId : panel.terminalItemId) || null;
       if (id) addItem(id, p.qty, L.row.tag);
       else add(`text:${itemKey(p.manufacturer, p.partNumber || p.description)}`, { itemId: null, manufacturer: p.manufacturer, partNumber: p.partNumber, description: p.description, unit: 'each', unresolved: true }, p.qty, L.row.tag);
     }
   }
-  for (const rx of panel.receivers || []) if (rx.itemId) addItem(rx.itemId, 1, rx.tag);
-  if (panel.enclosureItemId) addItem(panel.enclosureItemId, 1, panel.tag);
+  if (!panel.byOthers) {
+    for (const rx of panel.receivers || []) if (rx.itemId) addItem(rx.itemId, 1, rx.tag);
+    if (panel.enclosureItemId) addItem(panel.enclosureItemId, 1, panel.tag);
+  }
+  for (const b of boxes) {
+    if (!b.loops) continue;
+    const pick = (itemId, description, qty) => (itemId ? addItem(itemId, qty, b.jb.tag) : add(`text:${itemKey('', description)}`, { itemId: null, manufacturer: '', partNumber: '', description, unit: 'each', unresolved: true }, qty, b.jb.tag));
+    pick(b.jb.itemId, 'Junction box (choose from catalogue)', 1);
+    pick(b.jb.terminalItemId, 'Junction box terminal block (choose from catalogue)', b.terminals.length);
+  }
   for (const cu of cableUse) {
     const c = cu.cable;
     if (!cu.pairs.length && c.auto) continue;
@@ -241,6 +333,8 @@ export function fingerprint(d) {
     rows: d.loops.map((L) => [L.row.tag, L.row.description, L.row.signal, L.row.range, L.row.fieldLocation, L.typicalId, L.values]),
     cables: d.cables.map((c) => [c.cable.tag, c.cable.type, c.cable.cores, c.cable.mm2, c.cable.lengthM, c.cable.to, c.pairs.map((p) => p.rowTag)]),
     panel: [d.panel.tag, d.panel.structure, d.panel.name, d.panel.pos24, d.panel.pos0, (d.panel.receivers || []).map((r) => [r.tag, r.kind, r.channels])],
+    // only when used, so revisions issued before junction boxes existed still compare equal
+    ...(d.boxes?.some((b) => b.loops) ? { boxes: d.boxes.map((b) => [b.jb.tag, b.jb.strip, b.terminals.map((t) => [t.number, t.purpose, t.field?.cable, t.field?.colour])]) } : {}),
   });
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }

@@ -1,7 +1,7 @@
 // I/O list import: CSV / .xlsx file or text pasted from Excel. Columns are matched once (and remembered
 // per panel), the preview shows new, changed and unchanged rows by tag, and bad rows are listed by row number.
 import { parseCSV } from '../library/tables.js';
-import { createIoRow, SIGNALS, WIRINGS, normaliseRow } from './model.js';
+import { createIoRow, SIGNALS, WIRINGS, ALARMS, normaliseRow, jbsOf, newJunctionBox, setJunctionBox } from './model.js';
 import { parseAmount, isNum } from '../library/pricing.js';
 
 export const IO_FIELDS = [
@@ -13,8 +13,16 @@ export const IO_FIELDS = [
   { key: 'unit', label: 'Unit', guess: /^(unit|units|eng\.? ?unit|uom)$/i },
   { key: 'wiring', label: 'Wiring (2-wire, 4-wire)', guess: /^(wiring|wires|connection|loop ?power(ed)?)$/i },
   { key: 'ex', label: 'Ex i (yes/no)', guess: /^(ex|ex ?i|hazardous|atex|zone|is)$/i },
-  { key: 'fieldLocation', label: 'Field location', guess: /^(field ?location|location|area|field ?jb|jb|junction box|plant ?area)$/i },
+  { key: 'jb', label: 'Junction box tag (made when new)', guess: /^(field ?jb|jb|jb ?tag|junction ?box)$/i },
+  { key: 'fieldLocation', label: 'Field location', guess: /^(field ?location|location|area|plant ?area)$/i },
   { key: 'receiverKind', label: 'Lands on (PLC / analyser)', guess: /^(lands ?on|receiver|destination|to)$/i },
+  { key: 'plcTag', label: 'PLC tag', guess: /^(plc ?tag|symbol|variable)$/i },
+  { key: 'make', label: 'Instrument make', guess: /^(make|manufacturer|vendor)$/i },
+  { key: 'model', label: 'Instrument model', guess: /^(model|order ?code|part ?(no|number))\.?$/i },
+  { key: 'alarmLL', label: 'Alarm LL', guess: /^(alarm ?)?(ll|low ?low)( ?alarm)?$/i },
+  { key: 'alarmL', label: 'Alarm L', guess: /^(alarm ?l|l|alarm ?low|l(ow)? ?alarm)$/i },
+  { key: 'alarmH', label: 'Alarm H', guess: /^(alarm ?h|h|alarm ?high|h(igh)? ?alarm)$/i },
+  { key: 'alarmHH', label: 'Alarm HH', guess: /^(alarm ?)?(hh|high ?high)( ?alarm)?$/i },
 ];
 
 /** Column order assumed for pasted rows with no header. */
@@ -67,11 +75,12 @@ export function splitRange(v) {
  * Compare imported rows with the panel's I/O list by tag.
  * Returns {new:[{row, incoming}], changed:[{row, incoming, existing, diffs}], unchanged:[], errors:[{row, message}]}
  */
-export function previewIoImport(existingRows, rows, { mapping = {}, headerRow = true } = {}) {
+export function previewIoImport(existingRows, rows, { mapping = {}, headerRow = true, boxes = [] } = {}) {
   const res = { new: [], changed: [], unchanged: [], errors: [] };
   if (mapping.tag === undefined) { res.errors.push({ row: 0, message: 'Choose which column holds the tag' }); return res; }
   const byTag = new Map(existingRows.map((r) => [r.tag.toUpperCase(), r]));
   const seen = new Map();
+  const jbTags = new Map(boxes.map((b) => [b.id, b.tag]));
   const cell = (r, f) => (mapping[f] === undefined || mapping[f] === '' || mapping[f] === null ? undefined : r[mapping[f]]);
   rows.forEach((r, i) => {
     if (headerRow && i === 0) return;
@@ -105,11 +114,25 @@ export function previewIoImport(existingRows, rows, { mapping = {}, headerRow = 
     if (mapping.ex !== undefined) { const e = yesNo(cell(r, 'ex')); if (!e.ok) { res.errors.push({ row: rowNo, message: `Ex "${str(cell(r, 'ex'))}" is not yes or no` }); return; } inc.ex = e.value; }
     if (mapping.fieldLocation !== undefined) inc.fieldLocation = str(cell(r, 'fieldLocation'));
     if (mapping.receiverKind !== undefined && str(cell(r, 'receiverKind'))) inc.receiverKind = /anal|liquiline|device|other/i.test(str(cell(r, 'receiverKind'))) ? 'analyser' : 'plc';
+    if (mapping.jb !== undefined) inc.jb = str(cell(r, 'jb'));
+    const detail = {};
+    for (const k of ['plcTag', 'make', 'model']) if (mapping[k] !== undefined) detail[k] = str(cell(r, k));
+    for (const a of ALARMS) {
+      if (mapping[`alarm${a}`] === undefined) continue;
+      const raw = str(cell(r, `alarm${a}`));
+      const v = raw === '' ? null : parseAmount(raw);
+      if (v !== null && !isNum(v)) { res.errors.push({ row: rowNo, message: `Alarm ${a} "${raw}" is not a number` }); return; }
+      detail.alarms = { ...detail.alarms, [a]: v };
+    }
+    if (Object.keys(detail).length) inc.detail = detail;
     const existing = byTag.get(tag.toUpperCase());
     if (!existing) { res.new.push({ row: rowNo, incoming: inc }); return; }
     const diffs = [];
     for (const k of ['description', 'signal', 'wiring', 'ex', 'fieldLocation', 'receiverKind']) if (inc[k] !== undefined && inc[k] !== existing[k]) diffs.push(k);
     if (inc.range && (inc.range.low !== existing.range?.low || inc.range.high !== existing.range?.high || inc.range.unit !== (existing.range?.unit || ''))) diffs.push('range');
+    if (inc.jb !== undefined && inc.jb.toUpperCase() !== (jbTags.get(existing.jbId) || '').toUpperCase()) diffs.push('junction box');
+    for (const k of ['plcTag', 'make', 'model']) if (inc.detail?.[k] !== undefined && inc.detail[k] !== (existing.detail?.[k] || '')) diffs.push(k);
+    if (Object.entries(inc.detail?.alarms || {}).some(([a, v]) => v !== (existing.detail?.alarms?.[a] ?? null))) diffs.push('alarms');
     (diffs.length ? res.changed : res.unchanged).push({ row: rowNo, incoming: inc, existing, diffs });
   });
   return res;
@@ -118,16 +141,32 @@ export function previewIoImport(existingRows, rows, { mapping = {}, headerRow = 
 /** Apply the ticked preview rows to a project draft. selected: Set of row numbers. Returns counts. */
 export function applyIoImport(project, panelId, preview, selected) {
   let added = 0, changed = 0;
+  /** Junction box and loop details of an imported row; the box is made when the panel has none with that tag. */
+  const finish = (r, inc) => {
+    if (inc.jb !== undefined) {
+      let box = inc.jb ? jbsOf(project, panelId).find((j) => j.tag.toUpperCase() === inc.jb.toUpperCase()) : null;
+      if (inc.jb && !box) {
+        box = newJunctionBox(project, panelId, { tag: inc.jb });
+        project.assemblies.push(box);
+      }
+      setJunctionBox(r, box?.id || '');
+    }
+    if (inc.detail) r.detail = { ...(r.detail || {}), ...inc.detail, ...(inc.detail.alarms ? { alarms: { ...(r.detail?.alarms || {}), ...inc.detail.alarms } } : {}) };
+  };
+  const plain = ({ jb, detail, ...rest }) => rest;
   for (const n of preview.new) {
     if (!selected.has(n.row)) continue;
-    project.ioPoints.push(normaliseRow(createIoRow({ assemblyId: panelId, ...n.incoming })));
+    const r = normaliseRow(createIoRow({ assemblyId: panelId, ...plain(n.incoming) }));
+    finish(r, n.incoming);
+    project.ioPoints.push(r);
     added++;
   }
   for (const c of preview.changed) {
     if (!selected.has(c.row)) continue;
     const r = project.ioPoints.find((x) => x.id === c.existing.id);
     if (!r) continue;
-    Object.assign(r, normaliseRow({ ...r, ...c.incoming, range: c.incoming.range ? { ...c.incoming.range } : r.range }));
+    Object.assign(r, normaliseRow({ ...r, ...plain(c.incoming), range: c.incoming.range ? { ...c.incoming.range } : r.range }));
+    finish(r, c.incoming);
     changed++;
   }
   return { added, changed };

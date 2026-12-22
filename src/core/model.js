@@ -2,7 +2,7 @@
 // Pure functions only (no DOM), so everything here is unit-tested in Node.
 
 export const SCHEMA = 'bes.project';
-export const SCHEMA_VERSION = 3; // 2: library snapshot (catalogue), parts list (boqLines), symbol standard; 3: Panel Designer (typicals snapshot, sheet size)
+export const SCHEMA_VERSION = 4; // 2: library snapshot (catalogue), parts list (boqLines), symbol standard; 3: Panel Designer (typicals snapshot, sheet size); 4: Loops (junction boxes, loop details)
 
 export function newId(prefix = 'id') {
   const rnd = globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -47,7 +47,8 @@ export function createProject({ number = '', name = '', client = '', site = '' }
       keepCloudsOnAsBuilt: false,
       fileNamePattern: '{doc}_{rev}_{kind}',
       symbolStandard: 'iec', // 'iec' | 'ansi'
-      sheetSize: 'A4', // generated drawings (Panel Designer): 'A4' | 'A3', landscape
+      sheetSize: 'A4', // generated drawings (Panel Designer, Loops): 'A4' | 'A3', landscape
+      loopCheckValues: true, // loop sheets carry the 0-100 % check table
     },
     catalogue: [], // snapshots of library items this project uses, with the price they had
     boqLines: [], // manual parts list: {id, itemId, qty, note}
@@ -182,7 +183,7 @@ export function validateProject(p) {
     if (!TREATMENTS[m.tool].includes(m.treatment)) err(`marks[${i}]`, `Treatment "${m.treatment}" not allowed for ${m.tool}`);
     if (!validateGeom(m)) err(`marks[${i}]`, `Invalid geometry for ${m.tool}`);
   });
-  // Engineering collections: tags unique per collection when present (cables and devices per panel, as
+  // Engineering collections: tags unique per collection when present (cables, devices and junction boxes per panel, as
   // their full designation is +PANEL-W1).
   for (const coll of ['devices', 'cables', 'ioPoints', 'assemblies', 'feeders']) {
     const arr = p[coll];
@@ -191,7 +192,7 @@ export function validateProject(p) {
     const tags = new Map();
     arr.forEach((e, i) => {
       if (!isStr(e.tag) || !e.tag.trim()) { if (coll !== 'ioPoints') err(`${coll}[${i}]`, 'Missing tag'); return; }
-      const key = coll === 'cables' || coll === 'devices' ? `${e.assemblyId || ''}|${e.tag}` : e.tag;
+      const key = coll === 'cables' || coll === 'devices' || e.type === 'jb' ? `${e.assemblyId || ''}|${e.tag}` : e.tag;
       if (tags.has(key)) { if (coll === 'ioPoints') warn(`${coll}[${i}]`, `Duplicate tag ${e.tag}`); else err(`${coll}[${i}]`, `Duplicate tag ${e.tag}`); }
       tags.set(key, i);
     });
@@ -227,13 +228,17 @@ export function migrateProject(p) {
     q.typicals = Array.isArray(q.typicals) ? q.typicals : [];
     q.schemaVersion = 3;
   }
+  if (q.schemaVersion === 3) {
+    // v4: Loops. Junction boxes live in assemblies (type 'jb'); I/O rows may carry jbId and detail. Nothing existing changes meaning.
+    q.schemaVersion = 4;
+  }
   for (const k of ['locations', 'assemblies', 'devices', 'ioPoints', 'terminals', 'wires', 'cables', 'feeders']) {
     if (!Array.isArray(q[k])) q[k] = [];
   }
   if (!Array.isArray(q.catalogue)) q.catalogue = [];
   if (!Array.isArray(q.boqLines)) q.boqLines = [];
   if (!Array.isArray(q.typicals)) q.typicals = [];
-  q.settings = { outputSize: 'original', deltaLabel: 'revision', keepCloudsOnAsBuilt: false, fileNamePattern: '{doc}_{rev}_{kind}', symbolStandard: 'iec', sheetSize: 'A4', ...(q.settings || {}) };
+  q.settings = { outputSize: 'original', deltaLabel: 'revision', keepCloudsOnAsBuilt: false, fileNamePattern: '{doc}_{rev}_{kind}', symbolStandard: 'iec', sheetSize: 'A4', loopCheckValues: true, ...(q.settings || {}) };
   return q;
 }
 

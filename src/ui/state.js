@@ -139,6 +139,11 @@ export async function listProjects() {
     .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
 }
 
+/** Where a module picked before any project was open starts. */
+function moduleRoute(id) {
+  return id === 'panel' ? { screen: 'project', tab: 'panel', pstep: 'panels' } : id === 'loop' ? { screen: 'project', tab: 'loop', lstep: 'list' } : null;
+}
+
 export async function openProject(id) {
   const p = await idb.get('projects', id);
   if (!p) throw new Error('Project not found in this browser');
@@ -147,7 +152,7 @@ export async function openProject(id) {
   app.undo = []; app.redo = [];
   app.ui = { ...app.ui, sheetId: app.project.sheets.find((s) => !s.hidden)?.id || null, selection: [], tool: 'select' };
   const pending = app.route.pendingModule;
-  app.route = pending === 'panel' ? { screen: 'project', tab: 'panel', pstep: 'panels' } : { screen: 'project', tab: app.project.sheets.length ? 'markup' : 'sheets' };
+  app.route = moduleRoute(pending) || { screen: 'project', tab: app.project.sheets.length ? 'markup' : 'sheets' };
   await idb.put('meta', 'lastProject', id);
   emit();
 }
@@ -161,7 +166,7 @@ export async function newProject(meta) {
   await idb.put('projects', p.id, p);
   const pending = app.route.pendingModule;
   await openProject(p.id);
-  if (pending !== 'panel') navigate({ tab: 'sheets' });
+  if (!moduleRoute(pending)) navigate({ tab: 'sheets' });
 }
 
 export async function deleteProject(id) {

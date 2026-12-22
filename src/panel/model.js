@@ -11,7 +11,10 @@ export const RECEIVER_KINDS = [{ id: 'plc', name: 'PLC card' }, { id: 'analyser'
 export const DIN47100 = ['WH', 'BN', 'GN', 'YE', 'GY', 'PK', 'BU', 'RD', 'BK', 'VT', 'GYPK', 'RDBU'];
 
 /** Fields an allocation sets, and which can be locked by a hand edit. */
-export const ALLOC_FIELDS = ['barrier', 'terminals', 'receiver', 'cable'];
+export const ALLOC_FIELDS = ['barrier', 'terminals', 'receiver', 'cable', 'jb'];
+
+/** Alarm limits a loop can carry, lowest first. */
+export const ALARMS = ['LL', 'L', 'H', 'HH'];
 
 export function createPanel(fields = {}) {
   const tag = fields.tag || '+PNL1';
@@ -33,6 +36,10 @@ export function createPanel(fields = {}) {
     strips: { AI: { tag: '-X1', start: 1 }, AO: { tag: '-X2', start: 1 }, DI: { tag: '-X3', start: 1 }, DO: { tag: '-X4', start: 1 } },
     sparePct: 10,
     terminalItemId: '', // catalogue item used for every feed-through terminal of the typicals
+    fuseTerminalItemId: '', // catalogue item used for every fused terminal of the typicals
+    byOthers: false, // an existing panel: its terminals and channels are typed, never allocated, and it stays out of the schematics and BOQ
+    screenEarth: 'panel', // field cable screens on loop sheets: 'panel' (earthed at the panel end only) | 'none' (not shown)
+    spurStart: 101, // first tag number of the short cables between instruments and junction boxes
     cablePrefix: '-W',
     cableStart: 1,
     multiCable: { type: 'Li2YCYv', cores: 8, mm2: 1.0, itemId: '' }, // shared by loops to the same field location
@@ -40,6 +47,8 @@ export function createPanel(fields = {}) {
     receivers: [],
     rules: [{ signal: 'AI', ex: 'any', typicalId: 'typ_rn221n_loop' }],
     issues: [], // issued revisions: {code, date, by, description, fingerprint}
+    loopDocNumber: '', // '' = made from the project number and panel tag
+    loopIssues: [], // issued loop sheets: {code, date, by, description, rowIds, fingerprints:{rowId: text}}
     ...structuredClone(fields),
   };
 }
@@ -75,7 +84,9 @@ export function createIoRow(fields = {}) {
     typicalId: '', // '' = proposed by the panel's rules
     params: {}, // per-row overrides of the typical's parameters
     alloc: {}, // {barrier, strip, t1, receiverId, channel, cableId, pair}
-    locks: {}, // {barrier:true, terminals:true, receiver:true, cable:true}
+    locks: {}, // {barrier:true, terminals:true, receiver:true, cable:true, jb:true}
+    jbId: '', // junction box the loop runs through, '' = straight to the panel. alloc then also has {spurId, jt1}
+    detail: {}, // loop sheet only: {alarms:{LL,L,H,HH}, plcTag, make, model, sheetNo}
     ...structuredClone(fields),
   };
 }
@@ -95,8 +106,60 @@ export function createCable(fields = {}) {
     gland: '',
     itemId: '',
     auto: false, // made by Allocate; removed again when no loop uses it
+    jbId: '', // multi-core cable between the panel and this junction box
+    spurFor: '', // short cable between a junction box and this I/O row's instrument
     ...structuredClone(fields),
   };
+}
+
+/** Junction box of a panel, kept with the panels in project.assemblies. */
+export function createJunctionBox(fields = {}) {
+  return {
+    id: newId('jb'),
+    type: 'jb',
+    assemblyId: '', // its panel
+    tag: '-JB1',
+    name: '',
+    location: '',
+    strip: '-XJ1',
+    start: 1,
+    screens: true, // one terminal per loop carries the cable screen through
+    maxTerminals: null, // terminals that fit, when known
+    itemId: '',
+    terminalItemId: '',
+    ...structuredClone(fields),
+  };
+}
+
+export function jbsOf(project, panelId) {
+  return (project.assemblies || []).filter((a) => a.type === 'jb' && a.assemblyId === panelId);
+}
+
+/** A new junction box with a tag no other assembly has and a strip name no other box of the panel has. */
+export function newJunctionBox(project, panelId, fields = {}) {
+  const tags = new Set((project.assemblies || []).map((a) => a.tag));
+  const strips = new Set(jbsOf(project, panelId).map((j) => j.strip));
+  const tag = fields.tag || nextTag('-JB', 1, tags);
+  const n = /(\d+)\D*$/.exec(tag)?.[1];
+  const strip = n && !strips.has(`-XJ${n}`) ? `-XJ${n}` : nextTag('-XJ', 1, strips);
+  return createJunctionBox({ assemblyId: panelId, strip, ...fields, tag });
+}
+
+/** Send a row through a junction box ('' = straight to the panel). Its cable cores are allocated again. Mutates the row. */
+export function setJunctionBox(row, jbId) {
+  if ((row.jbId || '') === (jbId || '')) return;
+  row.jbId = jbId || '';
+  row.alloc = { ...(row.alloc || {}) };
+  row.locks = { ...(row.locks || {}) };
+  for (const k of ['cableId', 'pair', 'spurId', 'jt1']) delete row.alloc[k];
+  delete row.locks.cable; delete row.locks.jb;
+}
+
+/** Remove a junction box: its loops go straight to the panel again. Mutates the project. */
+export function removeJunctionBox(project, jbId) {
+  for (const r of project.ioPoints || []) if (r.jbId === jbId) setJunctionBox(r, '');
+  project.cables = project.cables.filter((c) => c.jbId !== jbId && !(c.spurFor && !project.ioPoints.find((r) => r.id === c.spurFor)?.jbId));
+  project.assemblies = project.assemblies.filter((a) => a.id !== jbId);
 }
 
 export function coreColoursFor(cores) {

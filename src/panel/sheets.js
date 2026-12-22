@@ -24,11 +24,11 @@ export function fitText(t, size, maxW) {
   return `${s.slice(0, n)}…`;
 }
 
-const line = (pts, w = 0.25, extra = {}) => ({ type: 'path', d: `M ${pts.map((p) => `${r(p[0])} ${r(p[1])}`).join(' L ')}`, stroke: INK, width: w, ...extra });
-const rect = (x, y, w, h, extra = {}) => ({ type: 'path', d: `M ${r(x)} ${r(y)} L ${r(x + w)} ${r(y)} L ${r(x + w)} ${r(y + h)} L ${r(x)} ${r(y + h)} Z`, stroke: INK, width: 0.25, ...extra });
-const text = (x, y, t, size = 2.5, extra = {}) => ({ type: 'text', x: r(x), y: r(y), text: String(t ?? ''), size, color: INK, anchor: 'start', bold: false, ...extra });
-const dot = (x, y, rad = 0.55) => ({ type: 'path', d: circlePath(x, y, rad), fill: INK, stroke: 'none', width: 0 });
-const ring = (x, y, rad = 0.9) => ({ type: 'path', d: circlePath(x, y, rad), stroke: INK, width: 0.25, fill: '#ffffff' });
+export const line = (pts, w = 0.25, extra = {}) => ({ type: 'path', d: `M ${pts.map((p) => `${r(p[0])} ${r(p[1])}`).join(' L ')}`, stroke: INK, width: w, ...extra });
+export const rect = (x, y, w, h, extra = {}) => ({ type: 'path', d: `M ${r(x)} ${r(y)} L ${r(x + w)} ${r(y)} L ${r(x + w)} ${r(y + h)} L ${r(x)} ${r(y + h)} Z`, stroke: INK, width: 0.25, ...extra });
+export const text = (x, y, t, size = 2.5, extra = {}) => ({ type: 'text', x: r(x), y: r(y), text: String(t ?? ''), size, color: INK, anchor: 'start', bold: false, ...extra });
+export const dot = (x, y, rad = 0.55) => ({ type: 'path', d: circlePath(x, y, rad), fill: INK, stroke: 'none', width: 0 });
+export const ring = (x, y, rad = 0.9) => ({ type: 'path', d: circlePath(x, y, rad), stroke: INK, width: 0.25, fill: '#ffffff' });
 function r(v) { return Math.round(v * 1000) / 1000; }
 
 const MARK = 1.5;
@@ -54,7 +54,7 @@ export const gridCol = (F, x) => Math.max(0, Math.min(9, Math.floor((x - F.x0) /
 
 // ---------- schematic: one loop column ----------
 
-function symbol(id, std, at, s = 0.7) {
+export function symbol(id, std, at, s = 0.7) {
   const sy = builtinSymbol(id, std);
   return {
     prims: sy.paths.map((p) => ({ type: 'path', d: transformPath(p.d, at, s, 0), stroke: p.fill ? 'none' : INK, fill: p.fill ? INK : undefined, width: 0.25, dash: p.dash })),
@@ -71,13 +71,7 @@ function drawLoop(out, L, x, w, Y, std, panel, opts) {
   const cx = x + w / 2;
   const bw = 44, bx = cx - bw / 2;
   const xs = { sp: bx + 6, sn: bx + 14, op: bx + 28, on: bx + 36, ip: bx + 6, inn: bx + 14 };
-  // receiver
-  const rx0 = bx + 20, rw = 24;
-  out.push(rect(rx0, Y.rxTop, rw, Y.rxH, { dash: [1.5, 0.9] }));
-  out.push(text(rx0 + rw / 2, Y.rxTop + 4.2, v.receiver, 2.6, { anchor: 'middle', bold: true, maxW: rw - 2 }));
-  out.push(text(rx0 + rw / 2, Y.rxTop + 7.6, opts.receiverName || '', 1.8, { anchor: 'middle', color: GREY, maxW: rw - 2 }));
-  out.push(text(xs.op - 0.6, Y.rxTop + Y.rxH - 1.2, v.rxPlus, 1.8, { anchor: 'end', maxW: 10 }));
-  out.push(text(xs.on + 0.6, Y.rxTop + Y.rxH - 1.2, v.rxMinus, 1.8, { maxW: 10 }));
+  drawReceiver(out, v, xs, bx + 20, Y, opts);
   // barrier box
   out.push(rect(bx, Y.bTop, bw, Y.bH, { dash: [1.5, 0.9] }));
   out.push(text(bx - 1.5, Y.bTop + 4, v.barrier, 2.8, { bold: true, anchor: 'end' }));
@@ -113,6 +107,54 @@ function drawLoop(out, L, x, w, Y, std, panel, opts) {
   out.push(text(xs.inn + 0.6, Y.bBot + 6.5, `${wi2.colour || ''} ${size(wi2.mm2)}`.trim(), 1.6));
   wireMark(out, wi1.mark, xs.ip, Y.bBot + 8.5, tY - 2.5, 'left');
   wireMark(out, wi2.mark, xs.inn, Y.bBot + 8.5, tY - 2.5, 'right');
+  drawFieldSide(out, L, xs, cx, w, Y, std, opts, wireOf);
+  return { x: cx };
+}
+
+function drawReceiver(out, v, xs, rx0, Y, opts) {
+  const rw = 24;
+  out.push(rect(rx0, Y.rxTop, rw, Y.rxH, { dash: [1.5, 0.9] }));
+  out.push(text(rx0 + rw / 2, Y.rxTop + 4.2, v.receiver, 2.6, { anchor: 'middle', bold: true, maxW: rw - 2 }));
+  out.push(text(rx0 + rw / 2, Y.rxTop + 7.6, opts.receiverName || '', 1.8, { anchor: 'middle', color: GREY, maxW: rw - 2 }));
+  out.push(text(xs.op - 0.6, Y.rxTop + Y.rxH - 1.2, v.rxPlus, 1.8, { anchor: 'end', maxW: 10 }));
+  out.push(text(xs.on + 0.6, Y.rxTop + Y.rxH - 1.2, v.rxMinus, 1.8, { maxW: 10 }));
+}
+
+/** A 2-wire loop with no barrier: strip straight to the PLC card, powered by the card or from the 24 V rail. */
+function drawDirect(out, L, x, w, Y, std, panel, opts) {
+  const v = L.values;
+  const from24 = L.typ.drawing === 'ai-24v';
+  const wireOf = (from, to) => { const k = L.exp.wires.find((q) => q.from === from && q.to === to); return k ? { ...k, mark: wireMarking(k) } : {}; };
+  const label = (k) => `${k.colour || ''} ${isNum(k.mm2) ? k.mm2.toFixed(k.mm2 < 1 ? 2 : 1) : ''}`.trim();
+  const cx = x + w / 2, bx = cx - 22;
+  const op = bx + 28, on = bx + 36;
+  const xs = { op, on, ip: from24 ? bx + 14 : op, inn: from24 ? op : on };
+  drawReceiver(out, v, xs, bx + 20, Y, opts);
+  const t1 = Number(v.t1), t2 = Number.isFinite(t1) ? t1 + 1 : '?';
+  const rxB = Y.rxTop + Y.rxH, tTop = Y.strip - 0.9, mTop = Y.rail0 + 8, mBot = Y.strip - 6;
+  const run = (wx, y0, k, side) => {
+    out.push(line([[wx, tTop], [wx, y0]]));
+    out.push(text(wx + (side === 'left' ? -0.6 : 0.6), Y.strip - 4, label(k), 1.6, side === 'left' ? { anchor: 'end' } : {}));
+    wireMark(out, k.mark, wx, mTop, mBot, side);
+  };
+  if (from24) {
+    run(xs.ip, Y.rail24, wireOf(`${v.strip}:${v.t1}`, v.pos24), 'left');
+    out.push(dot(xs.ip, Y.rail24), text(xs.ip - 0.6, Y.strip - 6.4, 'fused', 1.6, { anchor: 'end', color: GREY }));
+    run(xs.inn, rxB, wireOf(`${v.strip}:${t2}`, `${v.receiver}:${v.rxPlus}`), 'right');
+    const k0 = wireOf(`${v.receiver}:${v.rxMinus}`, v.pos0);
+    out.push(line([[on, rxB], [on, Y.rail0]]), dot(on, Y.rail0), text(on + 0.8, rxB + 3.4, `${label(k0)}  ${k0.mark || ''}`.trim(), 1.6));
+  } else {
+    run(xs.ip, rxB, wireOf(`${v.strip}:${v.t1}`, `${v.receiver}:${v.rxPlus}`), 'left');
+    run(xs.inn, rxB, wireOf(`${v.strip}:${t2}`, `${v.receiver}:${v.rxMinus}`), 'right');
+  }
+  drawFieldSide(out, L, xs, cx, w, Y, std, opts, wireOf);
+  return { x: cx };
+}
+
+/** Terminal strip, field cable (through a junction box when there is one) and the instrument. */
+function drawFieldSide(out, L, xs, cx, w, Y, std, opts, wireOf) {
+  const v = L.values, tY = Y.strip;
+  const t1 = Number(v.t1), t2 = Number.isFinite(t1) ? t1 + 1 : '?';
   // strip terminals: IEC terminal circles with the number beside
   out.push(ring(xs.ip, tY), ring(xs.inn, tY));
   out.push(text(xs.ip - 1.3, tY + 0.8, v.t1, 2.0, { anchor: 'end' }), text(xs.inn + 1.3, tY + 0.8, t2, 2.0));
@@ -123,20 +165,35 @@ function drawLoop(out, L, x, w, Y, std, panel, opts) {
   const cp = tx.conn('+'), cn = tx.conn('-');
   out.push(line([[xs.ip, cTop], [xs.ip, fy - 11], [cp.x, fy - 11], [cp.x, cp.y]]));
   out.push(line([[xs.inn, cTop], [xs.inn, fy - 11], [cn.x, fy - 11], [cn.x, cn.y]]));
-  const cy = Y.cable;
-  out.push({ type: 'path', d: `M ${r(xs.ip - 2.5)} ${r(cy)} C ${r(xs.ip - 2.5)} ${r(cy - 2)} ${r(xs.inn + 2.5)} ${r(cy - 2)} ${r(xs.inn + 2.5)} ${r(cy)} C ${r(xs.inn + 2.5)} ${r(cy + 2)} ${r(xs.ip - 2.5)} ${r(cy + 2)} ${r(xs.ip - 2.5)} ${r(cy)} Z`, stroke: INK, width: 0.25 });
-  const wf1 = wireOf(`${v.loop}:+`, `${v.strip}:${v.t1}`), wf2 = wireOf(`${v.loop}:-`, `${v.strip}:${t2}`);
+  const via = L.via;
+  const cy = via ? tY + 7 : Y.cable;
+  const ellipse = (y) => out.push({ type: 'path', d: `M ${r(xs.ip - 2.5)} ${r(y)} C ${r(xs.ip - 2.5)} ${r(y - 2)} ${r(xs.inn + 2.5)} ${r(y - 2)} ${r(xs.inn + 2.5)} ${r(y)} C ${r(xs.inn + 2.5)} ${r(y + 2)} ${r(xs.ip - 2.5)} ${r(y + 2)} ${r(xs.ip - 2.5)} ${r(y)} Z`, stroke: INK, width: 0.25 });
+  ellipse(cy);
+  const farP = via ? `${via.jb.strip}:${via.terminals[0].number}` : `${v.loop}:+`, farN = via ? `${via.jb.strip}:${via.terminals[1].number}` : `${v.loop}:-`;
+  const wf1 = wireOf(farP, `${v.strip}:${v.t1}`), wf2 = wireOf(farN, `${v.strip}:${t2}`);
   out.push(text(xs.ip - 0.6, cy - 3, wf1.colour, 1.7, { anchor: 'end' }), text(xs.inn + 0.6, cy - 3, wf2.colour, 1.7));
   out.push(text(xs.inn + 4, cy + 0.8, v.cable, 2.4, { bold: true }));
   if (opts.cableText) out.push(text(xs.inn + 4, cy + 3.8, opts.cableText, 1.7, { maxW: w / 2 - 6 }));
+  if (via) {
+    const jy = tY + 13, sy = tY + 18.4;
+    out.push(ring(xs.ip, jy), ring(xs.inn, jy));
+    out.push(text(xs.ip - 1.3, jy + 0.8, via.terminals[0].number, 1.8, { anchor: 'end' }), text(xs.inn + 1.3, jy + 0.8, via.terminals[1].number, 1.8));
+    out.push(text(xs.inn + 5, jy + 0.8, `${via.jb.tag} ${via.jb.strip}`, 2.0, { bold: true, maxW: w / 2 - 8 }));
+    ellipse(sy);
+    out.push(text(xs.ip - 3, sy + 0.6, via.terminals[0].field.colour, 1.6, { anchor: 'end' }), text(xs.inn + 3, sy + 0.6, via.terminals[1].field.colour, 1.6));
+    out.push(text(xs.inn + 7, sy + 0.6, via.spur.tag, 2.0, { maxW: w / 2 - 10 }));
+  }
   out.push(...tx.prims);
   out.push(text(cx, Y.field + 8, v.loop, 2.8, { anchor: 'middle', bold: true, maxW: w - 4 }));
   out.push(text(cx, Y.field + 11.4, `${v.service || ''}`, 2.0, { anchor: 'middle', maxW: w - 4 }));
   const range = v.low !== '' && v.high !== '' ? `${v.low} ... ${v.high} ${v.unit || ''}`.trim() : '';
   out.push(text(cx, Y.field + 14.4, [range, '4-20 mA'].filter(Boolean).join(', '), 1.8, { anchor: 'middle', color: GREY, maxW: w - 4 }));
   if (L.row.fieldLocation) out.push(text(cx, Y.field + 17.2, L.row.fieldLocation, 1.7, { anchor: 'middle', color: GREY, maxW: w - 4 }));
-  return { x: cx };
 }
+
+/** Drawings built in code, by a typical's drawing id. */
+const DRAWINGS = { 'rn221n-loop': drawLoop, 'ai-card': drawDirect, 'ai-24v': drawDirect };
+export const isDrawn = (typ) => !!DRAWINGS[typ?.drawing];
 
 function schematicPage(F, loops, ctx) {
   const out = [];
@@ -159,7 +216,7 @@ function schematicPage(F, loops, ctx) {
     const cable = ctx.cables.find((c) => c.id === L.row.alloc?.cableId);
     const firstCable = cable && !seenCable.has(cable.id); if (cable) seenCable.add(cable.id);
     const firstStrip = !seenStrip.has(L.values.strip); seenStrip.add(L.values.strip);
-    const res = drawLoop(out, L, x, w, Y, ctx.std, panel, {
+    const res = DRAWINGS[L.typ.drawing](out, L, x, w, Y, ctx.std, panel, {
       receiverName: rx ? (rx.name || (rx.kind === 'analyser' ? 'analyser' : 'PLC card')) : '',
       cableText: firstCable ? `${cable.type} ${cable.cores}x${isNum(cable.mm2) ? cable.mm2.toFixed(1) : '?'}` : '',
       stripLabel: firstStrip,
@@ -167,7 +224,9 @@ function schematicPage(F, loops, ctx) {
     placed.push({ rowId: L.row.id, col: gridCol(F, res.x) });
   }
   // notes for this sheet
-  const notes = ['Check barrier terminal numbers against the label of the device supplied.'];
+  const notes = [];
+  if (loops.some((L) => L.typ.drawing === 'rn221n-loop')) notes.push('Check barrier terminal numbers against the label of the device supplied.');
+  if (loops.some((L) => L.typ.drawing !== 'rn221n-loop')) notes.push('Check input pins against the manual of the PLC card supplied.');
   if (loops.some((L) => L.row.ex)) notes.push('Ex i circuits: keep intrinsically safe wiring separate (IEC 60079-14).');
   const ny = F.bottom - 2 - (notes.length - 1) * 3;
   out.push(text(F.x0 + 2, ny - 3.2, 'NOTES', 1.8, { bold: true, color: GREY }));
@@ -177,7 +236,7 @@ function schematicPage(F, loops, ctx) {
 
 // ---------- tables ----------
 
-function tablePage(F, title, cols, rows, opts = {}) {
+export function tablePage(F, title, cols, rows, opts = {}) {
   const out = [];
   const x0 = F.x0 + 4, width = F.x1 - F.x0 - 8;
   const total = cols.reduce((s, c) => s + c.w, 0);
@@ -213,11 +272,11 @@ function tablePage(F, title, cols, rows, opts = {}) {
 }
 
 export const rowsPerTablePage = (F) => Math.floor((F.bottom - (F.top + 15)) / 5);
-const chunk = (arr, n) => { const out = []; for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n)); return out.length ? out : [[]]; };
+export const chunk = (arr, n) => { const out = []; for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n)); return out.length ? out : [[]]; };
 
 // ---------- frame, grid and title block ----------
 
-function frameAndTitle(F, page, ctx) {
+export function frameAndTitle(F, page, ctx) {
   const out = [];
   const primary = ctx.party?.colours?.primary || '#006633';
   out.push(rect(F.x0, F.y0, F.x1 - F.x0, F.y1 - F.y0, { width: 0.5 }));
@@ -267,7 +326,7 @@ function frameAndTitle(F, page, ctx) {
   out.push(text(xd + 2, y0 + 9.6, fitText(page.title, 2.6, wT - 4), 2.6));
   const yb = y0 + 13;
   out.push(line([[xd, yb], [F.x1, yb]], 0.25));
-  const cells = [['DRAWING NO.', ctx.docNumber, 0.42], ['STRUCTURE / PAGE', `${ctx.panel.structure}/${page.number}`, 0.28], ['SHEET', `${page.number} / ${ctx.total}`, 0.16], ['REV', ctx.currentRev || '-', 0.14]];
+  const cells = [['DRAWING NO.', ctx.docNumber, 0.42], ['STRUCTURE / PAGE', `${ctx.panel.structure}/${page.number}`, 0.28], ['SHEET', page.sheetText || `${page.number} / ${ctx.total}`, 0.16], ['REV', ctx.currentRev || '-', 0.14]];
   let x = xd;
   for (const [lab, val, frac] of cells) {
     const cwid = wT * frac;
@@ -290,8 +349,8 @@ export function buildPanelSheets(project, d, opts = {}) {
   const F = frameOf(opts.size || 'A4');
   const per = Math.max(1, Math.floor((F.x1 - F.x0 - 14) / COL_MIN));
   const panel = d.panel;
-  const drawable = d.loops.filter((L) => L.typ?.drawing === 'rn221n-loop' && L.exp);
-  const noDrawing = d.loops.filter((L) => !(L.typ?.drawing === 'rn221n-loop' && L.exp));
+  const drawable = d.loops.filter((L) => isDrawn(L.typ) && L.exp);
+  const noDrawing = d.loops.filter((L) => !(isDrawn(L.typ) && L.exp));
   const rpp = rowsPerTablePage(F);
   const rxTag = (id) => (panel.receivers || []).find((x) => x.id === id)?.tag || '';
   const cab = (id) => d.cables.find((c) => c.cable.id === id)?.cable;
@@ -333,6 +392,11 @@ export function buildPanelSheets(project, d, opts = {}) {
   });
   const locOf = (rowId) => loopsAt.get(rowId) || '';
 
+  // where a loop's first strip terminal is listed
+  const termStart = schStart + nSch;
+  const termAt = new Map();
+  d.terminals.forEach((t, i) => { if (t.rowId && !termAt.has(t.rowId)) termAt.set(t.rowId, `${panel.structure}/${termStart + Math.floor(i / rpp)}`); });
+
   const pages = [];
   const add = (kind, title, prims) => pages.push({ kind, title, prims });
   chunk(ioRows, rpp).forEach((rows, i, all) => add('io', `I/O list${all.length > 1 ? ` (${i + 1}/${all.length})` : ''}`, tablePage(F, 'I/O list', [
@@ -371,5 +435,5 @@ export function buildPanelSheets(project, d, opts = {}) {
     const page = { ...p, number: i + 1 };
     return { number: i + 1, kind: p.kind, title: p.title, size: F.size, W: F.W, H: F.H, prims: [...p.prims, ...frameAndTitle(F, page, ctx)] };
   });
-  return { sheets, loopsAt, docNumber: ctx.docNumber, perSheet: per };
+  return { sheets, loopsAt, termAt, docNumber: ctx.docNumber, perSheet: per };
 }
