@@ -4,23 +4,25 @@ import { TextInput } from '../common.jsx';
 import { NumInput } from '../library/bits.jsx';
 import { usePanel, goStep, ItemSelect } from './Panel.jsx';
 import { allocatePanel, setLocked, unlock, needsOf } from '../../panel/allocate.js';
-import { createCable, coreColoursFor, cablesOf, isNum } from '../../panel/model.js';
+import { createCable, coreColoursFor, cablesOf, jbsOf, isNum } from '../../panel/model.js';
 
 function editRow(id, fn) { commit((p) => { const r = p.ioPoints.find((x) => x.id === id); if (r) fn(r, p); }); }
 
-export function runAllocate(panelId, lib) {
+/** quiet: speak only when something is wrong (used after an edit that needs allocating again). */
+export function runAllocate(panelId, lib, { quiet = false } = {}) {
   let rep;
   commit((p) => { rep = allocatePanel(p, panelId, lib); });
   const parts = [];
   if (rep.created.length) parts.push(`made cable(s) ${rep.created.join(', ')}`);
   if (rep.errors.length) toast(`Allocated with ${rep.errors.length} problem(s):\n${rep.errors.slice(0, 4).join('\n')}`, 'error', 9000);
-  else toast(`Allocated${parts.length ? `: ${parts.join('; ')}` : ''}${rep.warnings.length ? `\n${rep.warnings.join('\n')}` : ''}`, rep.warnings.length ? 'warn' : 'ok');
+  else if (!quiet || rep.warnings.length) toast(`Allocated${parts.length ? `: ${parts.join('; ')}` : ''}${rep.warnings.length ? `\n${rep.warnings.join('\n')}` : ''}`, rep.warnings.length ? 'warn' : 'ok');
   return rep;
 }
 
 export function AllocStep() {
   const { project, panel, lib, d } = usePanel();
-  const cables = cablesOf(project, panel.id);
+  const cables = cablesOf(project, panel.id).filter((c) => !c.spurFor); // junction box cables follow their instrument
+  const boxes = jbsOf(project, panel.id);
   const rxs = panel.receivers || [];
   const anyLocked = d.loops.some((L) => Object.keys(L.row.locks || {}).length);
   const Lock = ({ row, field }) => (row.locks?.[field]
@@ -34,6 +36,7 @@ export function AllocStep() {
         <button class="primary" onClick={() => runAllocate(panel.id, lib)} data-testid="allocate">Allocate</button>
       </div>
       <p class="hint">Allocate fills, in I/O-list order: the next free barrier tag, the next free terminals on the signal's strip, the next free channel of the right kind, and a pair in a cable to the same field location. Change any cell by hand and it is locked (🔒): allocating again keeps it and moves only the other rows.</p>
+      {panel.byOthers && <div class="warnbox small">{panel.tag} is by others: type its barrier, terminal and channel numbers from the client's drawing. Allocate only makes the field cables and junction box terminals.</div>}
       <Problems d={d} />
       <div class="table-wrap">
         <table class="rowtable alloc-table" data-testid="alloc-table">
@@ -44,7 +47,7 @@ export function AllocStep() {
             const pairs = cab ? Math.floor((Number(cab.cores) || 0) / 2) : 0;
             return (
               <tr data-tag={r.tag}>
-                <td><b>{r.tag}</b><div class="small muted">{L.typ ? L.typ.name.split(',')[0] : 'no typical'}</div></td>
+                <td><b>{r.tag}</b><div class="small muted">{L.typ ? L.typ.name.split(',')[0] : 'no typical'}{r.jbId ? ` · via ${boxes.find((j) => j.id === r.jbId)?.tag || '?'}` : ''}</div></td>
                 <td>{need.barrier ? <div class="row"><TextInput class="narrow" value={a.barrier || ''} onCommit={(v) => editRow(r.id, (x) => setLocked(x, 'barrier', { barrier: v }))} aria-label={`Barrier of ${r.tag}`} /><Lock row={r} field="barrier" /></div> : <span class="muted">-</span>}</td>
                 <td>{need.terminals ? <div class="row nowrap">
                   <TextInput class="narrow" value={a.strip || ''} onCommit={(v) => editRow(r.id, (x) => setLocked(x, 'terminals', { strip: v, t1: x.alloc?.t1 }))} aria-label={`Strip of ${r.tag}`} />
@@ -54,7 +57,7 @@ export function AllocStep() {
                 <td>{need.receiver ? <select value={a.receiverId || ''} onChange={(e) => editRow(r.id, (x) => setLocked(x, 'receiver', { receiverId: e.currentTarget.value, channel: x.alloc?.channel }))} aria-label={`Receiver of ${r.tag}`}>
                   <option value="">(none)</option>{rxs.map((rx) => <option value={rx.id}>{rx.tag} {rx.name}</option>)}</select> : <span class="muted">-</span>}</td>
                 <td>{need.receiver ? <div class="row"><NumInput class="narrow" value={a.channel} onCommit={(v) => editRow(r.id, (x) => setLocked(x, 'receiver', { receiverId: x.alloc?.receiverId, channel: v }))} aria-label={`Channel of ${r.tag}`} /><Lock row={r} field="receiver" /></div> : <span class="muted">-</span>}</td>
-                <td>{need.cable ? <select value={a.cableId || ''} onChange={(e) => editRow(r.id, (x, p) => { const c = p.cables.find((k) => k.id === e.currentTarget.value); if (c) c.auto = false; setLocked(x, 'cable', { cableId: e.currentTarget.value, pair: 0 }); })} aria-label={`Cable of ${r.tag}`}>
+                <td>{need.cable ? <select value={a.cableId || ''} onChange={(e) => editRow(r.id, (x, p) => { const c = p.cables.find((k) => k.id === e.currentTarget.value); if (c) { c.auto = false; const jb = p.assemblies.find((j) => j.id === x.jbId); if (jb && !c.jbId && !p.ioPoints.some((o) => o.id !== x.id && o.alloc?.cableId === c.id)) { c.jbId = jb.id; c.to = jb.tag; } } setLocked(x, 'cable', { cableId: e.currentTarget.value, pair: 0 }); })} aria-label={`Cable of ${r.tag}`}>
                   <option value="">(none)</option>{cables.map((c) => <option value={c.id}>{c.tag} {c.type} → {c.to}</option>)}</select> : <span class="muted">-</span>}</td>
                 <td>{need.cable && cab ? <div class="row"><select value={a.pair ?? 0} onChange={(e) => editRow(r.id, (x, p) => { const c = p.cables.find((k) => k.id === x.alloc?.cableId); if (c) c.auto = false; setLocked(x, 'cable', { cableId: x.alloc?.cableId, pair: Number(e.currentTarget.value) }); })} aria-label={`Pair of ${r.tag}`}>
                   {Array.from({ length: pairs }, (_, i) => <option value={i}>{i + 1}: {cab.coreColours?.[2 * i]}/{cab.coreColours?.[2 * i + 1]}</option>)}</select><Lock row={r} field="cable" /></div> : null}</td>
@@ -103,8 +106,8 @@ function Cables({ panel, project, lib, d }) {
                 <td><TextInput value={c.type} onCommit={(v) => set(c.id, (x) => { x.type = v; })} aria-label="Cable type" /></td>
                 <td><NumInput class="narrow" value={c.cores} onCommit={(v) => set(c.id, (x) => { x.cores = Math.max(2, Math.floor(v ?? 2)); x.coreColours = coreColoursFor(x.cores); })} aria-label="Cores" /></td>
                 <td><NumInput class="narrow" value={c.mm2} onCommit={(v) => set(c.id, (x) => { x.mm2 = v; })} aria-label="Core size" /></td>
-                <td><TextInput class="narrow" value={c.from} onCommit={(v) => set(c.id, (x) => { x.from = v; })} aria-label="From" /></td>
-                <td><TextInput value={c.to} onCommit={(v) => set(c.id, (x) => { x.to = v; })} aria-label="To" /></td>
+                <td>{c.spurFor ? u?.cable.from : <TextInput class="narrow" value={c.from} onCommit={(v) => set(c.id, (x) => { x.from = v; })} aria-label="From" />}</td>
+                <td>{c.spurFor || c.jbId ? u?.cable.to : <TextInput value={c.to} onCommit={(v) => set(c.id, (x) => { x.to = v; })} aria-label="To" />}</td>
                 <td><NumInput class="narrow" value={c.lengthM} onCommit={(v) => set(c.id, (x) => { x.lengthM = v; })} aria-label={`Length of ${c.tag}`} /></td>
                 <td><TextInput class="narrow" value={c.gland} onCommit={(v) => set(c.id, (x) => { x.gland = v; })} aria-label="Gland" /></td>
                 <td><ItemSelect lib={lib} project={project} categories={['cable']} value={c.itemId} onChange={(v) => set(c.id, (x) => { x.itemId = v; })} /></td>

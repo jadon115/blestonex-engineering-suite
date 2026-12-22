@@ -4,9 +4,9 @@ import { commit, toast } from '../state.js';
 import { TextInput, Modal, confirmBox } from '../common.jsx';
 import { NumInput } from '../library/bits.jsx';
 import { usePanel, updatePanel, goStep } from './Panel.jsx';
-import { createIoRow, normaliseRow, nextInSeries, rowsOf, SIGNALS, WIRINGS, typicalFor, typicalSignal } from '../../panel/model.js';
+import { createIoRow, jbsOf, normaliseRow, nextInSeries, rowsOf, SIGNALS, WIRINGS, typicalFor, typicalSignal } from '../../panel/model.js';
 import { getTypical } from '../../panel/allocate.js';
-import { IO_FIELDS, guessIoMapping, previewIoImport, applyIoImport, parsePasted } from '../../panel/ioimport.js';
+import { IO_FIELDS, PASTE_ORDER, guessIoMapping, previewIoImport, applyIoImport, parsePasted } from '../../panel/ioimport.js';
 import { readTableFile } from '../../library/tables.js';
 import { pickFiles } from '../../storage/besfile.js';
 import { defaultValues } from '../../library/typicals.js';
@@ -24,7 +24,7 @@ export function IoStep() {
     const last = rows[rows.length - 1];
     const base = last ? structuredClone(last) : {};
     delete base.id;
-    const row = createIoRow({ ...base, assemblyId: panel.id, tag: last ? nextInSeries(last.tag) : '', alloc: {}, locks: {} });
+    const row = createIoRow({ ...base, assemblyId: panel.id, tag: last ? nextInSeries(last.tag) : '', alloc: {}, locks: {}, detail: { make: last?.detail?.make || '', model: last?.detail?.model || '' } });
     commit((p) => { p.ioPoints.push(row); });
   };
   const del = (id) => commit((p) => { p.ioPoints = p.ioPoints.filter((r) => r.id !== id); });
@@ -77,6 +77,8 @@ export function IoStep() {
 }
 
 function ImportIo({ panel, rows: existing, source, onClose }) {
+  const { project } = usePanel();
+  const boxes = jbsOf(project, panel.id);
   const [sheet, setSheet] = useState(0);
   const [text, setText] = useState('');
   const [state, setState] = useState(() => {
@@ -90,11 +92,11 @@ function ImportIo({ panel, rows: existing, source, onClose }) {
   });
   const [step, setStep] = useState(source.pasted ? 'paste' : 'map');
   const [selected, setSelected] = useState(new Set());
-  const preview = useMemo(() => (step === 'preview' && state ? previewIoImport(existing, state.rows, state) : null), [step, state]);
+  const preview = useMemo(() => (step === 'preview' && state ? previewIoImport(existing, state.rows, { ...state, boxes }) : null), [step, state]);
   const header = state ? (state.headerRow ? (state.rows[0] || []).map(String) : (state.rows[0] || []).map((_, i) => `Column ${i + 1}`)) : [];
 
   const toPreview = () => {
-    const pv = previewIoImport(existing, state.rows, state);
+    const pv = previewIoImport(existing, state.rows, { ...state, boxes });
     setSelected(new Set([...pv.new, ...pv.changed].map((x) => x.row)));
     setStep('preview');
   };
@@ -120,7 +122,7 @@ function ImportIo({ panel, rows: existing, source, onClose }) {
       {step === 'preview' && <><button onClick={() => setStep('map')}>Back</button><button class="primary" disabled={!selected.size} onClick={apply} data-testid="io-apply">Apply {selected.size} row(s)</button></>}
     </>}>
       {step === 'paste' && <>
-        <p class="small">Copy the rows in Excel (with or without the header row) and paste them here. Without a header, columns are read in this order: {IO_FIELDS.filter((f) => f.key !== 'receiverKind').map((f) => f.label.split(' (')[0]).join(', ')}.</p>
+        <p class="small">Copy the rows in Excel (with or without the header row) and paste them here. Without a header, columns are read in this order: {PASTE_ORDER.map((k) => IO_FIELDS.find((f) => f.key === k).label.split(' (')[0]).join(', ')}.</p>
         <textarea rows={10} style="width:100%" value={text} onInput={(e) => setText(e.currentTarget.value)} data-testid="io-paste-text" aria-label="Pasted rows" />
       </>}
       {step === 'map' && state && <>
@@ -142,11 +144,11 @@ function ImportIo({ panel, rows: existing, source, onClose }) {
       {step === 'preview' && preview && <div data-testid="io-import-preview">
         <p><span class="tag new">{preview.new.length} new</span> <span class="tag changed">{preview.changed.length} changed</span> <span class="tag unchanged">{preview.unchanged.length} unchanged</span> {preview.errors.length > 0 && <span class="tag" style="background:#fdeaea;color:#a00">{preview.errors.length} not imported</span>}</p>
         {preview.errors.length > 0 && <div class="errorbox small" data-testid="io-import-errors"><b>Rows not imported</b><ul>{preview.errors.map((e) => <li>Row {e.row}: {e.message}</li>)}</ul></div>}
-        <table class="small"><thead><tr><th /><th>Row</th><th>Tag</th><th>Status</th><th>Service</th><th>Signal</th><th>Range</th><th>Location</th></tr></thead>
+        <table class="small"><thead><tr><th /><th>Row</th><th>Tag</th><th>Status</th><th>Service</th><th>Signal</th><th>Range</th><th>Location</th><th>Junction box</th></tr></thead>
           <tbody>{[...preview.new.map((x) => ({ ...x, st: 'new' })), ...preview.changed.map((x) => ({ ...x, st: 'changed' }))].map((x) => (
             <tr><td><input type="checkbox" checked={selected.has(x.row)} onChange={(e) => { const s = new Set(selected); if (e.currentTarget.checked) s.add(x.row); else s.delete(x.row); setSelected(s); }} /></td>
               <td>{x.row}</td><td><b>{x.incoming.tag}</b></td><td><span class={`tag ${x.st}`}>{x.st}{x.diffs?.length ? `: ${x.diffs.join(', ')}` : ''}</span></td>
-              <td>{x.incoming.description}</td><td>{x.incoming.signal}</td><td>{x.incoming.range ? `${x.incoming.range.low ?? ''} … ${x.incoming.range.high ?? ''} ${x.incoming.range.unit || ''}` : ''}</td><td>{x.incoming.fieldLocation}</td></tr>
+              <td>{x.incoming.description}</td><td>{x.incoming.signal}</td><td>{x.incoming.range ? `${x.incoming.range.low ?? ''} … ${x.incoming.range.high ?? ''} ${x.incoming.range.unit || ''}` : ''}</td><td>{x.incoming.fieldLocation}</td><td>{x.incoming.jb}</td></tr>
           ))}</tbody></table>
       </div>}
     </Modal>
@@ -177,7 +179,7 @@ export function TypicalsStep() {
             </tr>))}</tbody>
         </table>
         <button class="small" onClick={() => setRules([...(panel.rules || []), { signal: 'AI', ex: 'any', typicalId: typicals[0]?.id || '' }])}>Add rule</button>
-        <p class="hint">The first rule that fits wins. Only the RN221N loop has a drawing so far; a typical you make in the Library is listed and wired in the lists, but drawn only once the free-form editor exists.</p>
+        <p class="hint">The first rule that fits wins. The built-in 4-20 mA typicals have drawings; a typical you make in the Library is listed and wired in the lists, but drawn only once the free-form editor exists.</p>
       </div>
       {sel.size > 0 && <div class="row small card"><b>{sel.size} selected</b><span>Set typical:</span>
         <select onChange={(e) => { if (e.currentTarget.value) setMany(e.currentTarget.value === 'auto' ? '' : e.currentTarget.value); e.currentTarget.value = ''; }} aria-label="Set typical for selected"><option value="">choose…</option><option value="auto">Auto (by rule)</option><option value="none">None</option>{typicals.map((t) => <option value={t.id}>{t.name}</option>)}</select>

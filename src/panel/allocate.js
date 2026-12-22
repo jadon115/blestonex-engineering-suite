@@ -1,7 +1,7 @@
 // Allocation: barrier tags, terminal numbers, PLC / analyser channels and cable pairs for every I/O row
 // of a panel. Deterministic: same rows in, same result out. Rows with a locked field keep it; every
 // other row is allocated afresh in I/O-list order, so re-allocating after an edit compacts the numbering.
-import { createCable, coreColoursFor, nextTag, rowsOf, cablesOf, typicalFor } from './model.js';
+import { createCable, coreColoursFor, nextTag, rowsOf, cablesOf, jbsOf, typicalFor } from './model.js';
 
 /** What a typical needs from an allocation. */
 export function needsOf(typ) {
@@ -16,6 +16,9 @@ export function needsOf(typ) {
     pairs: keys.has('cable') ? Math.max(1, Math.ceil(cableWires / 2)) : 0,
   };
 }
+
+/** Terminals one loop takes in a junction box: its cores, plus one for the screen when the box carries screens through. */
+export const jbBlock = (jb, need) => need.pairs * 2 + (jb.screens ? 1 : 0);
 
 /** Typical used by a project: its own copy first, then the library. */
 export function getTypical(project, lib, id) {
@@ -64,7 +67,7 @@ export function allocatePanel(project, panelId, lib) {
   for (const r of rows) {
     r.alloc = r.alloc || {};
     if (!info.get(r.id).need.barrier) { delete r.alloc.barrier; continue; }
-    if (locked(r, 'barrier') && r.alloc.barrier) continue;
+    if (panel.byOthers || (locked(r, 'barrier') && r.alloc.barrier)) continue; // an existing panel is typed, never invented
     r.alloc.barrier = nextTag(panel.barrierPrefix || '-T', panel.barrierStart, taken);
     taken.add(r.alloc.barrier);
   }
@@ -82,7 +85,7 @@ export function allocatePanel(project, panelId, lib) {
   for (const r of rows) {
     const n = info.get(r.id).need.terminals;
     if (!n) { delete r.alloc.strip; delete r.alloc.t1; continue; }
-    if (locked(r, 'terminals')) continue;
+    if (panel.byOthers || locked(r, 'terminals')) continue;
     const st = panel.strips?.[r.signal] || { tag: '-X1', start: 1 };
     const strip = st.tag || '-X1';
     if (!used.has(strip)) used.set(strip, new Map());
@@ -112,7 +115,7 @@ export function allocatePanel(project, panelId, lib) {
   const short = new Map(); // "kind signal" -> count
   for (const r of rows) {
     if (!info.get(r.id).need.receiver) { delete r.alloc.receiverId; delete r.alloc.channel; continue; }
-    if (locked(r, 'receiver')) continue;
+    if (panel.byOthers || locked(r, 'receiver')) continue;
     delete r.alloc.receiverId; delete r.alloc.channel;
     const kind = r.receiverKind || 'plc';
     for (const rx of rxs) {
@@ -140,7 +143,7 @@ export function allocatePanel(project, panelId, lib) {
     g.total += rx.channels; g.used += chUsed.get(rx.id)?.size || 0;
     groups.set(k, g);
   }
-  for (const g of groups.values()) {
+  if (!panel.byOthers) for (const g of groups.values()) {
     const want = Math.ceil((g.used * (Number(panel.sparePct) || 0)) / 100);
     if (g.used && g.total - g.used < want) report.warnings.push(`Only ${g.total - g.used} spare ${g.signal} channel(s) on ${g.kind === 'plc' ? 'PLC cards' : 'analysers'}; ${panel.sparePct}% spare needs ${want}`);
   }
@@ -150,6 +153,7 @@ export function allocatePanel(project, panelId, lib) {
   const lockedCableIds = new Set(rows.filter((r) => locked(r, 'cable') && r.alloc.cableId).map((r) => r.alloc.cableId));
   project.cables = project.cables.filter((c) => c.assemblyId !== panelId || !c.auto || lockedCableIds.has(c.id));
   const pairUse = new Map(); // cableId -> Map(pair -> tag)
+  const cableEx = new Map(); // cableId -> does it carry Ex i loops (never mixed with others in one cable)
   const pairsOf = (c) => Math.floor((Number(c.cores) || 0) / 2);
   for (const r of rows) {
     const need = info.get(r.id).need;
@@ -163,8 +167,11 @@ export function allocatePanel(project, panelId, lib) {
       const m = pairUse.get(c.id);
       if (m.has(p + k)) report.errors.push(`${c.tag} pair ${p + k + 1} is used by both ${m.get(p + k)} and ${r.tag}`);
       m.set(p + k, r.tag);
+      cableEx.set(c.id, !!r.ex);
     }
   }
+  const jbs = jbsOf(project, panelId);
+  const jbOf = (r) => (r.jbId ? jbs.find((j) => j.id === r.jbId) || null : null);
   const cableTags = () => new Set(cablesOf(project, panelId).map((c) => c.tag));
   const freePairs = (c, n) => {
     const m = pairUse.get(c.id) || new Map();
@@ -178,22 +185,65 @@ export function allocatePanel(project, panelId, lib) {
     if (locked(r, 'cable')) continue;
     delete r.alloc.cableId; delete r.alloc.pair;
     const loc = String(r.fieldLocation || '').trim();
+    const jb = jbOf(r);
     let cable = null, pairs = null;
-    if (loc) {
-      const cands = cablesOf(project, panelId).filter((c) => String(c.to || '').trim().toLowerCase() === loc.toLowerCase()).sort((a, b) => tagNo(a.tag) - tagNo(b.tag));
+    if (loc || jb) {
+      const fits = (c) => !c.spurFor && (cableEx.get(c.id) ?? !!r.ex) === !!r.ex && (jb ? c.jbId === jb.id : !c.jbId && String(c.to || '').trim().toLowerCase() === loc.toLowerCase());
+      const cands = cablesOf(project, panelId).filter(fits).sort((a, b) => tagNo(a.tag) - tagNo(b.tag));
       for (const c of cands) { const fp = freePairs(c, need.pairs); if (fp && fp.every((p, i) => i === 0 || p === fp[i - 1] + 1)) { cable = c; pairs = fp; break; } }
     }
     if (!cable) {
-      const spec = loc ? panel.multiCable : panel.singleCable;
+      const spec = loc || jb ? panel.multiCable : panel.singleCable;
       const cores = Math.max(Number(spec?.cores) || 2, need.pairs * 2);
-      cable = createCable({ assemblyId: panelId, tag: nextTag(panel.cablePrefix || '-W', panel.cableStart, cableTags()), type: spec?.type || '', cores, mm2: spec?.mm2 ?? null, coreColours: coreColoursFor(cores), from: panel.tag, to: loc || r.tag, itemId: spec?.itemId || '', auto: true });
+      cable = createCable({ assemblyId: panelId, tag: nextTag(panel.cablePrefix || '-W', panel.cableStart, cableTags()), type: spec?.type || '', cores, mm2: spec?.mm2 ?? null, coreColours: coreColoursFor(cores), from: panel.tag, to: jb ? jb.tag : loc || r.tag, itemId: spec?.itemId || '', auto: true, jbId: jb?.id || '' });
       project.cables.push(cable);
       report.created.push(cable.tag);
       pairs = freePairs(cable, need.pairs);
     }
     if (!pairUse.has(cable.id)) pairUse.set(cable.id, new Map());
     for (const p of pairs) pairUse.get(cable.id).set(p, r.tag);
+    cableEx.set(cable.id, !!r.ex);
     r.alloc.cableId = cable.id; r.alloc.pair = pairs[0];
+  }
+
+  // ---- junction boxes: a short cable per instrument and a block of box terminals per loop ----
+  const viaJb = rows.filter((r) => {
+    if (r.jbId && !jbOf(r)) report.errors.push(`${r.tag}: its junction box no longer exists`);
+    if (info.get(r.id).need.cable && jbOf(r)) return true;
+    delete r.alloc.spurId; delete r.alloc.jt1;
+    return false;
+  });
+  for (const r of viaJb) {
+    const jb = jbOf(r), need = info.get(r.id).need;
+    let spur = cablesOf(project, panelId).find((c) => c.spurFor === r.id); // one edited by hand is kept
+    if (!spur) {
+      const spec = panel.singleCable;
+      const cores = Math.max(Number(spec?.cores) || 2, need.pairs * 2);
+      spur = createCable({ assemblyId: panelId, tag: nextTag(panel.cablePrefix || '-W', panel.spurStart ?? 101, cableTags()), type: spec?.type || '', cores, mm2: spec?.mm2 ?? null, coreColours: coreColoursFor(cores), from: jb.tag, to: r.tag, itemId: spec?.itemId || '', auto: true, spurFor: r.id });
+      project.cables.push(spur);
+      report.created.push(spur.tag);
+    }
+    pairUse.set(spur.id, new Map([[0, r.tag]]));
+    r.alloc.spurId = spur.id;
+  }
+  for (const jb of jbs) {
+    const mine = viaJb.filter((r) => r.jbId === jb.id);
+    const size = (r) => jbBlock(jb, info.get(r.id).need);
+    const usedJ = new Map(); // number -> tag
+    for (const r of mine) {
+      if (!locked(r, 'jb')) continue;
+      const t = Number(r.alloc.jt1);
+      if (!Number.isInteger(t) || t < 1) { report.errors.push(`${r.tag}: the locked terminal in ${jb.tag} is not a valid number`); continue; }
+      for (let k = 0; k < size(r); k++) { if (usedJ.has(t + k)) report.errors.push(`Terminal ${jb.strip}:${t + k} is used by both ${usedJ.get(t + k)} and ${r.tag}`); else usedJ.set(t + k, r.tag); }
+    }
+    for (const r of mine) {
+      if (locked(r, 'jb')) continue;
+      let t = Math.max(1, Number(jb.start) || 1);
+      const free = (from) => { for (let k = 0; k < size(r); k++) if (usedJ.has(from + k)) return false; return true; };
+      while (!free(t)) t++;
+      for (let k = 0; k < size(r); k++) usedJ.set(t + k, r.tag);
+      r.alloc.jt1 = t;
+    }
   }
   for (const c of cablesOf(project, panelId)) {
     if (!pairUse.get(c.id)?.size && !c.auto) report.warnings.push(`Cable ${c.tag} is not used by any loop`);
@@ -201,7 +251,7 @@ export function allocatePanel(project, panelId, lib) {
   return report;
 }
 
-/** Set a field by hand and lock it. field: barrier | terminals | receiver | cable. Mutates the row. */
+/** Set a field by hand and lock it. field: barrier | terminals | receiver | cable | jb. Mutates the row. */
 export function setLocked(row, field, values) {
   row.alloc = { ...(row.alloc || {}), ...values };
   row.locks = { ...(row.locks || {}), [field]: true };

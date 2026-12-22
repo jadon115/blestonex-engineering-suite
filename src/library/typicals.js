@@ -135,7 +135,87 @@ export const RN221N_LOOP = Object.freeze({
   ],
 });
 
-export const BUILTIN_TYPICALS = [RN221N_LOOP];
+// ---------- built-in typicals: 2-wire 4-20 mA transmitter straight to a PLC analogue input, no barrier ----------
+// ex: 'never' blocks Ex i rows, 'card' warns (correct only when the card itself has certified Ex i inputs).
+
+const DIRECT_PARAMS = [
+  { key: 'loop', label: 'Loop / instrument tag', type: 'text', default: 'LIT-101', required: true },
+  { key: 'service', label: 'Service (what is measured)', type: 'text', default: 'Level' },
+  { key: 'low', label: 'Range low', type: 'number', default: 0 },
+  { key: 'high', label: 'Range high', type: 'number', default: 6 },
+  { key: 'unit', label: 'Range unit', type: 'text', default: 'm' },
+  { key: 'strip', label: 'Terminal strip', type: 'text', default: '-X1', required: true },
+  { key: 't1', label: 'First terminal number', type: 'number', default: 1, required: true },
+  { key: 'cable', label: 'Field cable tag', type: 'text', default: '-W1' },
+  { key: 'coreP', label: 'Field cable core +', type: 'text', default: 'WH' },
+  { key: 'coreN', label: 'Field cable core -', type: 'text', default: 'BN' },
+  { key: 'receiver', label: 'Receiver tag (PLC card or analyser)', type: 'text', default: '-A1' },
+  { key: 'rxPlus', label: 'Receiver input +', type: 'text', default: 'AI0+' },
+  { key: 'rxMinus', label: 'Receiver input -', type: 'text', default: 'AI0-' },
+];
+const RANGE_RULE = [{ kind: 'lessThan', a: 'low', b: 'high', message: 'Range low must be below range high' }];
+const FIELD_WIRES = [
+  { from: '{loop}:+', to: '{strip}:{t1}', colour: '{coreP}', mm2: 1.0, cable: '{cable}' },
+  { from: '{loop}:-', to: '{strip}:{t1+1}', colour: '{coreN}', mm2: 1.0, cable: '{cable}' },
+];
+
+export const AI_CARD_LOOP = Object.freeze({
+  id: 'typ_ai2w_card',
+  builtin: true,
+  name: '2-wire 4-20 mA loop powered by the PLC card',
+  version: 1,
+  drawing: 'ai-card',
+  signal: 'AI',
+  wiring: '2-wire',
+  ex: 'card',
+  description: 'A 2-wire transmitter wired through the terminal strip to an analogue input that supplies the loop itself. Set the + pin of the receiver to the card terminal that feeds the transmitter, from the card manual.',
+  sources: ['Common practice for cards with a built-in 2-wire transmitter supply. Check the wiring diagram in the manual of the card you buy.'],
+  params: DIRECT_PARAMS,
+  rules: RANGE_RULE,
+  parts: [{ manufacturer: '', partNumber: '', description: 'Feed-through terminal block (choose from catalogue)', qty: '2', tag: '{strip}' }],
+  terminals: [
+    { strip: '{strip}', number: '{t1}', purpose: '{loop} 4-20 mA +' },
+    { strip: '{strip}', number: '{t1+1}', purpose: '{loop} 4-20 mA -' },
+  ],
+  wires: [
+    ...FIELD_WIRES,
+    { from: '{strip}:{t1}', to: '{receiver}:{rxPlus}', colour: 'WH', mm2: 1.0, cable: '' },
+    { from: '{strip}:{t1+1}', to: '{receiver}:{rxMinus}', colour: 'BN', mm2: 1.0, cable: '' },
+  ],
+});
+
+export const AI_24V_LOOP = Object.freeze({
+  id: 'typ_ai2w_24v',
+  builtin: true,
+  name: '2-wire 4-20 mA loop powered from the panel 24 V',
+  version: 1,
+  drawing: 'ai-24v',
+  signal: 'AI',
+  wiring: '2-wire',
+  ex: 'never',
+  description: 'A 2-wire transmitter fed from the panel 24 V DC through a fused terminal; its return goes into the current input of the PLC card, and the input minus goes to 0 V. For cards that do not supply the loop.',
+  sources: ['Common practice for passive current inputs. Check the wiring diagram in the manual of the card you buy.'],
+  params: [...DIRECT_PARAMS,
+    { key: 'pos24', label: 'Supply potential +', type: 'text', default: '/24V' },
+    { key: 'pos0', label: 'Supply potential -', type: 'text', default: '/0V' }],
+  rules: RANGE_RULE,
+  parts: [
+    { manufacturer: '', partNumber: '', description: 'Fused terminal block (choose from catalogue)', qty: '1', tag: '{strip}' },
+    { manufacturer: '', partNumber: '', description: 'Feed-through terminal block (choose from catalogue)', qty: '1', tag: '{strip}' },
+  ],
+  terminals: [
+    { strip: '{strip}', number: '{t1}', purpose: '{loop} +24 V, fused' },
+    { strip: '{strip}', number: '{t1+1}', purpose: '{loop} 4-20 mA return' },
+  ],
+  wires: [
+    { from: '{strip}:{t1}', to: '{pos24}', colour: 'RD', mm2: 0.75, potential: '{pos24}' },
+    ...FIELD_WIRES,
+    { from: '{strip}:{t1+1}', to: '{receiver}:{rxPlus}', colour: 'WH', mm2: 1.0, cable: '' },
+    { from: '{receiver}:{rxMinus}', to: '{pos0}', colour: 'BU', mm2: 0.75, potential: '{pos0}' },
+  ],
+});
+
+export const BUILTIN_TYPICALS = [RN221N_LOOP, AI_CARD_LOOP, AI_24V_LOOP];
 
 // ---------- drawing ----------
 
@@ -143,6 +223,7 @@ export const BUILTIN_TYPICALS = [RN221N_LOOP];
 export function drawTypical(typ, values, standard = 'iec') {
   const v = { ...defaultValues(typ), ...values };
   if (typ.drawing === 'rn221n-loop') return drawRN221N(v, standard);
+  if (typ.drawing === 'ai-card' || typ.drawing === 'ai-24v') return drawDirectLoop(v, standard, typ.drawing === 'ai-24v');
   return [{ type: 'text', x: 0, y: 0, text: 'No drawing for this typical yet', size: 4, color: '#666' }];
 }
 
@@ -154,6 +235,29 @@ function sym(id, standard, at, rot = 0) {
   return s.paths.map((p) => ({ type: 'path', d: transformPath(p.d, at, 1, rot), stroke: p.fill ? 'none' : INK, fill: p.fill ? INK : undefined, width: 0.35, dash: p.dash }));
 }
 const dot = (x, y) => ({ type: 'path', d: `M ${x + 0.8} ${y} C ${x + 0.8} ${y + 0.44} ${x + 0.44} ${y + 0.8} ${x} ${y + 0.8} C ${x - 0.44} ${y + 0.8} ${x - 0.8} ${y + 0.44} ${x - 0.8} ${y} C ${x - 0.8} ${y - 0.44} ${x - 0.44} ${y - 0.8} ${x} ${y - 0.8} C ${x + 0.44} ${y - 0.8} ${x + 0.8} ${y - 0.44} ${x + 0.8} ${y} Z`, fill: INK, stroke: 'none', width: 0 });
+
+/** Preview of a loop with no barrier: transmitter at the bottom, strip in the middle, PLC card on top. */
+function drawDirectLoop(v, std, from24) {
+  const out = [];
+  const xp = from24 ? 50 : 76, xn = from24 ? 76 : 90, xm = 90;
+  if (from24) {
+    out.push(line([[0, 34], [150, 34]], 0.5), text(1, 32.6, v.pos24, 3), line([[0, 42], [150, 42]], 0.5), text(1, 40.6, v.pos0, 3));
+    out.push(line([[xp, 34], [xp, 56]]), dot(xp, 34), text(xp - 2, 50, 'RD', 2.2, 'end'), text(xp - 3, 58, 'fused', 2.2, 'end'));
+    out.push(line([[xn, 20], [xn, 56]]), line([[xm, 20], [xm, 42]]), dot(xm, 42), text(xm + 1.5, 28, 'BU', 2.2));
+  } else out.push(line([[xp, 20], [xp, 56]]), line([[xn, 20], [xn, 56]]));
+  out.push({ type: 'path', d: 'M 68 4 L 98 4 L 98 20 L 68 20 Z', stroke: INK, width: 0.35, dash: [2, 1.2] });
+  out.push(text(83, 10, v.receiver, 3.2, 'middle', true), text(83, 16.5, `${v.rxPlus} / ${v.rxMinus}`, 2.4, 'middle'));
+  const t1 = Number(v.t1), t2 = Number.isFinite(t1) ? t1 + 1 : `${v.t1}+1`;
+  out.push(...sym('terminal', std, { x: xp, y: 62 }), ...sym('terminal', std, { x: xn, y: 62 }));
+  out.push(text(xp - 8, 63, v.strip, 3, 'end', true), text(xp + 2.4, 60.5, t1, 2.4), text(xn + 2.4, 60.5, t2, 2.4));
+  const cx = (xp + xn) / 2;
+  out.push(line([[xp, 68], [xp, 88], [cx - 3, 88], [cx - 3, 96]]), line([[xn, 68], [xn, 88], [cx + 3, 88], [cx + 3, 96]]));
+  out.push({ type: 'path', d: `M ${xp - 3} 78 C ${xp - 3} 76 ${xn + 3} 76 ${xn + 3} 78 C ${xn + 3} 80 ${xp - 3} 80 ${xp - 3} 78 Z`, stroke: INK, width: 0.3 });
+  out.push(text(xn + 5, 79, v.cable, 2.8), text(xp - 1.5, 74, v.coreP, 2.2, 'end'), text(xn + 1.5, 74, v.coreN, 2.2));
+  out.push(...sym('transmitter', std, { x: cx, y: 106 }), text(cx + 11, 105, v.loop, 3.2, 'start', true), text(cx + 11, 109.5, `${v.service} ${v.low}-${v.high} ${v.unit}, 4-20 mA`, 2.4));
+  out.push(text(0, 122, 'No barrier: not for Ex i loops. Check the pins against the manual of the PLC card.', 2.4));
+  return out;
+}
 
 function drawRN221N(v, std) {
   const out = [];

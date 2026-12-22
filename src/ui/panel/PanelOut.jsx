@@ -16,7 +16,7 @@ import { downloadBytes } from '../../storage/besfile.js';
 import { issueAssets, Preview } from '../Issue.jsx';
 
 export const sheetSizeOf = (project, panel) => panel.sheetSize || project.settings.sheetSize || 'A4';
-const partyOf = (project) => project.parties.find((p) => p.id === project.meta.issuingPartyId) || project.parties[0];
+export const partyOf = (project) => project.parties.find((p) => p.id === project.meta.issuingPartyId) || project.parties[0];
 
 /** SVG of one generated sheet (mm units). */
 export function SheetSvg({ sheet, party }) {
@@ -44,7 +44,22 @@ function revisionsFor(panel, pending) {
   return list;
 }
 
+/** A panel by others has no schematics here. */
+function ByOthers({ panel }) {
+  return <div class="card" data-testid="by-others"><p><b>{panel.tag} is an existing panel by others</b>, so BES does not draw or issue its schematics.</p><button class="primary" onClick={() => navigate({ tab: 'loop', lstep: 'sheets' })}>Open its loop sheets</button></div>;
+}
+
 export function SheetsStep() {
+  const { panel } = usePanel();
+  return panel.byOthers ? <ByOthers panel={panel} /> : <SheetsView />;
+}
+
+export function PanelIssueStep() {
+  const { panel } = usePanel();
+  return panel.byOthers ? <ByOthers panel={panel} /> : <IssueView key={panel.id} />;
+}
+
+function SheetsView() {
   const { project, panel, d } = usePanel();
   const size = sheetSizeOf(project, panel);
   const set = useMemo(() => buildPanelSheets(project, d, { size, std: project.settings.symbolStandard, party: partyOf(project), revisions: revisionsFor(panel) }), [d, size, project.settings.symbolStandard, project.parties, project.meta]);
@@ -142,7 +157,7 @@ export function BoqStep() {
   );
 }
 
-export function PanelIssueStep() {
+function IssueView() {
   const { project, panel, lib, d } = usePanel();
   const issues = panel.issues || [];
   const last = issues.at(-1);

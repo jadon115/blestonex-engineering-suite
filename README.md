@@ -28,6 +28,19 @@ installs as an app (PWA), keeps everything on the laptop (IndexedDB, `.bes` proj
 - Backup / restore / merge the whole library as one `.beslib` file.
 - Comes with unpriced template parts (Siemens, Rockwell, Schneider PLC families) checked against the makers' sites.
 
+## Module 3: Panel Designer
+- I/O list to schematic sheets, terminal plan, cable schedule, wire list, priced BOQ and issued PDF.
+- Loops drawn so far: 2-wire 4-20 mA inputs through an RN221N barrier, powered by the PLC card, or powered from the
+  panel's 24 V over a fused terminal.
+
+## Module 4: Loops
+- One loop sheet per instrument (field, junction box, panel, PLC), made from Panel Designer's rows, so terminals,
+  cores, wire marks and pins always equal the panel schematic.
+- Junction boxes with their own terminals, one short cable per instrument and shared cables to the panel.
+- Existing panels by others: terminals and channels are typed, and only the loop sheets and field cables are produced.
+- Loop check values (0 to 100 %) with as-found and as-left columns; can be switched off per project.
+- Issue all loops, only new or changed ones, or a choice; every loop sheet carries its own revisions.
+
 ## Develop
 ```
 npm install
@@ -35,6 +48,8 @@ npm run dev          # local dev server
 npm test             # unit tests
 npm run build && npm run test:e2e   # end-to-end in Chrome against a sample drawing set
 npm run build && npm run test:e2e:library   # Library end-to-end in Chrome (made-up data only)
+npm run build && npm run test:e2e:panel     # Panel Designer, same
+npm run build && npm run test:e2e:loops     # Loops, same
 ```
 The price formula is checked against an independent table made with Python's exact decimal maths
 (`tests/unit/price-table.py` writes `price-table.json`).

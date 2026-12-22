@@ -7,13 +7,15 @@ import { Issue } from './Issue.jsx';
 import { ProjectSettings } from './ProjectSettings.jsx';
 import { Library } from './library/Library.jsx';
 import { PanelDesigner, PANEL_STEPS } from './panel/Panel.jsx';
+import { Loops, LOOP_STEPS } from './loop/Loops.jsx';
 import { Modal, confirmBox, choiceBox } from './common.jsx';
 import { pickFiles } from '../storage/besfile.js';
 
 const MODULES = [
   { id: 'redline', label: 'Redline & As-built', ready: true },
   { id: 'panel', label: 'Panel Designer', ready: true },
-  { id: 'loop', label: 'Loop & SLD' },
+  { id: 'loop', label: 'Loops', ready: true },
+  { id: 'sld', label: 'SLD' },
   { id: 'advisor', label: 'Project Advisor' },
   { id: 'library', label: 'Library', ready: true },
 ];
@@ -65,6 +67,11 @@ export function App() {
                 {PANEL_STEPS.map((t, i) => <button role="tab" aria-selected={(route.pstep || 'panels') === t.id} class={(route.pstep || 'panels') === t.id ? 'on' : ''} onClick={() => navigate({ tab: 'panel', pstep: t.id })} data-pstep={t.id}><small class="stepno">{i + 1}</small> {t.label}</button>)}
                 <button role="tab" aria-selected={false} onClick={() => navigate({ tab: 'project' })}>Project</button>
               </nav>
+            ) : route.tab === 'loop' ? (
+              <nav class="tabs" role="tablist" aria-label="Loops steps">
+                {LOOP_STEPS.map((t, i) => <button role="tab" aria-selected={(route.lstep || 'list') === t.id} class={(route.lstep || 'list') === t.id ? 'on' : ''} onClick={() => navigate({ tab: 'loop', lstep: t.id })} data-lstep={t.id}><small class="stepno">{i + 1}</small> {t.label}</button>)}
+                <button role="tab" aria-selected={false} onClick={() => navigate({ tab: 'project' })}>Project</button>
+              </nav>
             ) : (
               <nav class="tabs" role="tablist">
                 {TABS.map((t) => <button role="tab" aria-selected={route.tab === t.id} class={route.tab === t.id ? 'on' : ''} onClick={() => navigate({ tab: t.id })}>{t.label}{t.id === 'register' ? <CountBadge /> : null}</button>)}
@@ -78,6 +85,7 @@ export function App() {
             {route.tab === 'issue' && <Issue />}
             {route.tab === 'project' && <ProjectSettings />}
             {route.tab === 'panel' && <PanelDesigner />}
+            {route.tab === 'loop' && <Loops />}
           </main>
         </>
       )}
@@ -88,15 +96,15 @@ export function App() {
 
 function currentModule(route) {
   if (route.screen === 'library') return 'library';
-  if (route.screen === 'project' && route.tab === 'panel') return 'panel';
+  if (route.screen === 'project' && (route.tab === 'panel' || route.tab === 'loop')) return route.tab;
   return 'redline';
 }
 
 function openModule(id, project) {
   if (id === 'library') { navigate({ screen: 'library' }); return; }
-  if (!project) { navigate({ screen: 'home', pendingModule: id }); if (id === 'panel') toast('Open or create a project first; Panel Designer works inside a project.', 'info'); return; }
-  if (id === 'panel') navigate({ screen: 'project', tab: 'panel' });
-  else navigate({ screen: 'project', tab: app.route.tab === 'panel' ? 'sheets' : app.route.tab });
+  if (!project) { navigate({ screen: 'home', pendingModule: id }); if (id === 'panel' || id === 'loop') toast(`Open or create a project first; ${id === 'panel' ? 'Panel Designer works' : 'Loops work'} inside a project.`, 'info'); return; }
+  if (id === 'panel' || id === 'loop') navigate({ screen: 'project', tab: id });
+  else navigate({ screen: 'project', tab: ['panel', 'loop'].includes(app.route.tab) ? 'sheets' : app.route.tab });
 }
 
 function CountBadge() {

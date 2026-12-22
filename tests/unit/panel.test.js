@@ -55,14 +55,14 @@ describe('model helpers', () => {
     expect(typicalFor(panel, { signal: 'AI', ex: false }).typicalId).toBe('');
     expect(typicalFor(panel, { signal: 'AI', ex: true }).typicalId).toBe(RN221N_LOOP.id);
   });
-  it('schema 3: new projects carry typicals and a sheet size; older files migrate', () => {
+  it('schema 4: new projects carry typicals and a sheet size; older files migrate', () => {
     const p = createProject();
-    expect(p.schemaVersion).toBe(3);
-    expect(SCHEMA_VERSION).toBe(3);
+    expect(p.schemaVersion).toBe(4);
+    expect(SCHEMA_VERSION).toBe(4);
     expect(p.settings.sheetSize).toBe('A4');
     const old = structuredClone(p); old.schemaVersion = 2; delete old.typicals; delete old.settings.sheetSize;
     const q = migrateProject(old);
-    expect(q.schemaVersion).toBe(3);
+    expect(q.schemaVersion).toBe(4);
     expect(q.typicals).toEqual([]);
     expect(q.settings.sheetSize).toBe('A4');
   });

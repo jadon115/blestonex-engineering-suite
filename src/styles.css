@@ -220,3 +220,11 @@ table.boq tfoot td { border-top: 2px solid var(--ink); padding-top: 6px; }
   .table-wrap { max-height: none; }
   .panel-page h2 { font-size: 17px; }
 }
+
+/* Loops */
+.loop-table input:not([type=checkbox]):not(.narrow) { min-width: 90px; }
+.loop-table select { min-width: 88px; }
+.loop-table input[type=checkbox] { width: auto; min-width: 0; }
+.tag.loop-ready { background: #dff3e4; color: #0b5a2a; }
+.tag.loop-problems { background: #fde2e0; color: #9b1c13; }
+.loop-choice { margin: 8px 0; gap: 6px 16px; }
