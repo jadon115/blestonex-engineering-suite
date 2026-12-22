@@ -2,7 +2,7 @@
 // Pure functions only (no DOM), so everything here is unit-tested in Node.
 
 export const SCHEMA = 'bes.project';
-export const SCHEMA_VERSION = 2; // 2: library snapshot (catalogue), parts list (boqLines), symbol standard
+export const SCHEMA_VERSION = 3; // 2: library snapshot (catalogue), parts list (boqLines), symbol standard; 3: Panel Designer (typicals snapshot, sheet size)
 
 export function newId(prefix = 'id') {
   const rnd = globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -47,9 +47,11 @@ export function createProject({ number = '', name = '', client = '', site = '' }
       keepCloudsOnAsBuilt: false,
       fileNamePattern: '{doc}_{rev}_{kind}',
       symbolStandard: 'iec', // 'iec' | 'ansi'
+      sheetSize: 'A4', // generated drawings (Panel Designer): 'A4' | 'A3', landscape
     },
     catalogue: [], // snapshots of library items this project uses, with the price they had
     boqLines: [], // manual parts list: {id, itemId, qty, note}
+    typicals: [], // snapshots of library typicals the project uses
     files: [], // {id, name, mime, size, kind: 'pdf'|'image'|'derived-image'}
     sets: [], // drawing sets (one imported document)
     sheets: [],
@@ -180,16 +182,18 @@ export function validateProject(p) {
     if (!TREATMENTS[m.tool].includes(m.treatment)) err(`marks[${i}]`, `Treatment "${m.treatment}" not allowed for ${m.tool}`);
     if (!validateGeom(m)) err(`marks[${i}]`, `Invalid geometry for ${m.tool}`);
   });
-  // Engineering collections: tags unique per collection when present.
+  // Engineering collections: tags unique per collection when present (cables and devices per panel, as
+  // their full designation is +PANEL-W1).
   for (const coll of ['devices', 'cables', 'ioPoints', 'assemblies', 'feeders']) {
     const arr = p[coll];
     if (arr === undefined) continue;
     if (!Array.isArray(arr)) { err(coll, `"${coll}" must be a list`); continue; }
     const tags = new Map();
     arr.forEach((e, i) => {
-      if (!isStr(e.tag) || !e.tag.trim()) { err(`${coll}[${i}]`, 'Missing tag'); return; }
-      if (tags.has(e.tag)) err(`${coll}[${i}]`, `Duplicate tag ${e.tag}`);
-      tags.set(e.tag, i);
+      if (!isStr(e.tag) || !e.tag.trim()) { if (coll !== 'ioPoints') err(`${coll}[${i}]`, 'Missing tag'); return; }
+      const key = coll === 'cables' || coll === 'devices' ? `${e.assemblyId || ''}|${e.tag}` : e.tag;
+      if (tags.has(key)) { if (coll === 'ioPoints') warn(`${coll}[${i}]`, `Duplicate tag ${e.tag}`); else err(`${coll}[${i}]`, `Duplicate tag ${e.tag}`); }
+      tags.set(key, i);
     });
   }
   if (Array.isArray(p.ioPoints)) p.ioPoints.forEach((io, i) => {
@@ -218,12 +222,18 @@ export function migrateProject(p) {
     q.boqLines = Array.isArray(q.boqLines) ? q.boqLines : [];
     q.schemaVersion = 2;
   }
+  if (q.schemaVersion === 2) {
+    // v3: Panel Designer. Adds the typicals snapshot and the sheet size; nothing existing changes meaning.
+    q.typicals = Array.isArray(q.typicals) ? q.typicals : [];
+    q.schemaVersion = 3;
+  }
   for (const k of ['locations', 'assemblies', 'devices', 'ioPoints', 'terminals', 'wires', 'cables', 'feeders']) {
     if (!Array.isArray(q[k])) q[k] = [];
   }
   if (!Array.isArray(q.catalogue)) q.catalogue = [];
   if (!Array.isArray(q.boqLines)) q.boqLines = [];
-  q.settings = { outputSize: 'original', deltaLabel: 'revision', keepCloudsOnAsBuilt: false, fileNamePattern: '{doc}_{rev}_{kind}', symbolStandard: 'iec', ...(q.settings || {}) };
+  if (!Array.isArray(q.typicals)) q.typicals = [];
+  q.settings = { outputSize: 'original', deltaLabel: 'revision', keepCloudsOnAsBuilt: false, fileNamePattern: '{doc}_{rev}_{kind}', symbolStandard: 'iec', sheetSize: 'A4', ...(q.settings || {}) };
   return q;
 }
 

@@ -81,7 +81,7 @@ export const RN221N_LOOP = Object.freeze({
   id: 'typ_rn221n_loop',
   builtin: true,
   name: 'RN221N active barrier, 4-20 mA measurement loop',
-  version: 1,
+  version: 3, // 2: field cable core colours are parameters (Panel Designer fills them from the cable); 3: order code accepted
   drawing: 'rn221n-loop',
   description: 'A 2-wire transmitter powered through an E+H RN221N active barrier; the barrier output feeds a PLC or analyser current input through a terminal strip.',
   sources: [
@@ -108,13 +108,15 @@ export const RN221N_LOOP = Object.freeze({
     { key: 'strip', label: 'Terminal strip', type: 'text', default: '-X5', required: true },
     { key: 't1', label: 'First terminal number', type: 'number', default: 4, required: true },
     { key: 'cable', label: 'Field cable tag', type: 'text', default: '-W2' },
+    { key: 'coreP', label: 'Field cable core +', type: 'text', default: 'WH' },
+    { key: 'coreN', label: 'Field cable core -', type: 'text', default: 'BN' },
     { key: 'receiver', label: 'Receiver tag (PLC card or analyser)', type: 'text', default: '-A1' },
     { key: 'rxPlus', label: 'Receiver input +', type: 'text', default: 'AI0+' },
     { key: 'rxMinus', label: 'Receiver input -', type: 'text', default: 'AI0-' },
   ],
   rules: [{ kind: 'lessThan', a: 'low', b: 'high', message: 'Range low must be below range high' }],
   parts: [
-    { manufacturer: 'Endress+Hauser', partNumber: 'RN221N-8L1B', description: 'Active barrier RN221N, 1 channel. Order code copied from the reference drawing and NOT confirmed on the E+H site (distributors now list the RN22 family, e.g. RN22-8L1B): confirm with E+H before ordering', qty: '1', tag: '{barrier}' },
+    { manufacturer: 'Endress+Hauser', partNumber: 'RN221N-8L1B', description: 'Active barrier RN221N, 1 channel, 24 V DC. Order code as on the reference drawing (accepted as the working assumption)', qty: '1', tag: '{barrier}' },
     { manufacturer: '', partNumber: '', description: 'Feed-through terminal block (choose from catalogue)', qty: '2', tag: '{strip}' },
   ],
   terminals: [
@@ -126,8 +128,8 @@ export const RN221N_LOOP = Object.freeze({
     { from: '{barrier}:{supMinus}', to: '{pos0}', colour: 'BU', mm2: 0.75, potential: '{pos0}' },
     { from: '{strip}:{t1}', to: '{barrier}:{inPlus}', colour: 'BN', mm2: 1.0, cable: '' },
     { from: '{strip}:{t1+1}', to: '{barrier}:{inMinus}', colour: 'WH', mm2: 1.0, cable: '' },
-    { from: '{loop}:+', to: '{strip}:{t1}', colour: 'BN', mm2: 1.0, cable: '{cable}' },
-    { from: '{loop}:-', to: '{strip}:{t1+1}', colour: 'WH', mm2: 1.0, cable: '{cable}' },
+    { from: '{loop}:+', to: '{strip}:{t1}', colour: '{coreP}', mm2: 1.0, cable: '{cable}' },
+    { from: '{loop}:-', to: '{strip}:{t1+1}', colour: '{coreN}', mm2: 1.0, cable: '{cable}' },
     { from: '{barrier}:{outPlus}', to: '{receiver}:{rxPlus}', colour: 'WH', mm2: 1.0, cable: 'twisted pair' },
     { from: '{barrier}:{outMinus}', to: '{receiver}:{rxMinus}', colour: 'BN', mm2: 1.0, cable: 'twisted pair' },
   ],

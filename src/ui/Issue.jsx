@@ -184,7 +184,7 @@ function History({ project }) {
   );
 }
 
-function Preview({ data, onClose }) {
+export function Preview({ data, onClose, title }) {
   const [doc, setDoc] = useState(null);
   const [n, setN] = useState(1);
   const canvas = useRef();
@@ -210,7 +210,7 @@ function Preview({ data, onClose }) {
     return () => task?.cancel();
   }, [doc, n]);
   return (
-    <Modal title={`${data.kind === 'asbuilt' ? 'As-built' : 'Redline'} preview`} wide onClose={onClose}
+    <Modal title={title || `${data.kind === 'asbuilt' ? 'As-built' : 'Redline'} preview`} wide onClose={onClose}
       actions={<><button disabled={n <= 1} onClick={() => setN(n - 1)}>◀</button><span>Page {n} of {doc?.numPages || '…'}</span><button disabled={!doc || n >= doc.numPages} onClick={() => setN(n + 1)}>▶</button><button onClick={onClose}>Close</button></>}>
       <canvas ref={canvas} class="preview-canvas" />
     </Modal>

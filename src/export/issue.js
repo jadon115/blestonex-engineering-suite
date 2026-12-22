@@ -1,6 +1,6 @@
 // Builds the redline PDF and the as-built reissue with pdf-lib.
 // Runs in the browser and in Node (tests), so it takes bytes in and gives bytes out.
-import { PDFDocument, rgb } from '@cantoo/pdf-lib';
+import { PDFDocument, rgb, degrees } from '@cantoo/pdf-lib';
 import fontkit from '@cantoo/fontkit';
 import { sheetPrimitives, RED } from '../core/marks.js';
 import { formatDate, sheetRevisionRows, locationOf } from '../core/model.js';
@@ -56,7 +56,7 @@ function wrap(text, font, size, maxW) {
   return lines.length ? lines : [''];
 }
 
-async function loadLogo(out, party, assets) {
+export async function loadLogo(out, party, assets) {
   const logo = party?.logo;
   if (!logo) return null;
   try {
@@ -76,13 +76,13 @@ async function loadLogo(out, party, assets) {
   return null;
 }
 
-function placeVisual(page, v, box) {
+export function placeVisual(page, v, box) {
   if (v.kind === 'page') page.drawPage(v.obj, box);
   else page.drawImage(v.obj, box);
 }
 
 /** Draws primitives (sheet coordinates) onto a page at placement L. */
-function drawPrims(page, prims, L, fonts) {
+export function drawPrims(page, prims, L, fonts) {
   const s = L.s, baseX = L.ox, baseY = L.oy + L.oh;
   for (const p of prims) {
     if (p.type === 'mask') {
@@ -98,12 +98,17 @@ function drawPrims(page, prims, L, fonts) {
     } else if (p.type === 'text') {
       if (!p.text) continue;
       const font = p.bold ? fonts.bold : fonts.regular;
-      const size = p.size * s;
-      const w = font.widthOfTextAtSize(p.text, size);
-      let x = baseX + p.x * s;
-      if (p.anchor === 'middle') x -= w / 2;
-      else if (p.anchor === 'end') x -= w;
-      page.drawText(p.text, { x, y: baseY - p.y * s, size, font, color: hexToRgb(p.color) });
+      let size = p.size * s;
+      let w = font.widthOfTextAtSize(p.text, size);
+      if (p.maxW && w > p.maxW * s) { size *= (p.maxW * s) / w; w = p.maxW * s; } // shrink to fit its box
+      let x = baseX + p.x * s, y = baseY - p.y * s;
+      const shift = p.anchor === 'middle' ? w / 2 : p.anchor === 'end' ? w : 0;
+      if (p.rot === 90) { // reads bottom to top, rotated about its anchor point
+        page.drawText(p.text, { x, y: y - shift, size, font, color: hexToRgb(p.color), rotate: degrees(90) });
+        continue;
+      }
+      x -= shift;
+      page.drawText(p.text, { x, y, size, font, color: hexToRgb(p.color) });
     }
   }
 }
