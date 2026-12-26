@@ -269,16 +269,19 @@ try {
   await page.screenshot({ path: `${OUT}/07-preview.png` });
   await page.locator('.modal-actions').getByRole('button', { name: 'Close' }).click();
   for (const f of fs.readdirSync(OUT)) if (f.endsWith('.pdf') || f.endsWith('.bes')) fs.unlinkSync(path.join(OUT, f));
+  await page.getByLabel(/corrected drawing alone/).check();
   await page.getByRole('button', { name: /^Issue revision 0$/ }).click();
   await page.locator('.modal').getByRole('button', { name: /Issue revision 0/ }).click();
   await page.getByText(/Revision 0 issued/).waitFor({ timeout: 90000 });
-  await waitFor(() => fs.readdirSync(OUT).filter((f) => f.endsWith('.pdf') && !f.endsWith('.crdownload')).length >= 2, 30000, 'two PDFs downloaded');
+  await waitFor(() => fs.readdirSync(OUT).filter((f) => f.endsWith('.pdf') && !f.endsWith('.crdownload')).length >= 3, 30000, 'three PDFs downloaded');
   const pdfs = fs.readdirSync(OUT).filter((f) => f.endsWith('.pdf'));
   ok(pdfs.some((f) => /AS-BUILT/.test(f)) && pdfs.some((f) => /REDLINE/.test(f)), `downloaded: ${pdfs.join(', ')}`);
+  ok(pdfs.some((f) => /CORRECTED/.test(f)), 'corrected drawing downloaded too');
   for (const f of pdfs) {
     const txt = execFileSync('pdftotext', [path.join(OUT, f), '-']).toString();
     ok(txt.includes(FIX.keptText), `${f}: original vector text kept`);
-    ok(/AS-BUILT|REDLINE/.test(txt) && /www\.blestonex\.com/.test(txt), `${f}: panel present`);
+    if (/CORRECTED/.test(f)) ok(!/AS-BUILT|www\.blestonex\.com/.test(txt) && /SPARE/.test(txt), `${f}: correction present, no panel`);
+    else ok(/AS-BUILT|REDLINE/.test(txt) && /www\.blestonex\.com/.test(txt), `${f}: panel present`);
     const info = execFileSync('pdfinfo', [path.join(OUT, f)]).toString();
     ok(/Pages:\s+1\b/.test(info), `${f}: 1 page (only the sheet with changes)`);
     execFileSync('pdftoppm', ['-r', '110', '-png', '-singlefile', path.join(OUT, f), path.join(OUT, f.replace('.pdf', ''))]);

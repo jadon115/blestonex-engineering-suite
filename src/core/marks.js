@@ -154,7 +154,7 @@ export function deltaPrims(at, label, color = INK, size = 8) {
 }
 
 /** All primitives for a sheet, masks first. */
-export function sheetPrimitives(project, sheet, mode, { pendingRevisionCode = '', keepClouds = false, showChangeTags = true } = {}) {
+export function sheetPrimitives(project, sheet, mode, { pendingRevisionCode = '', keepClouds = false, showChangeTags = true, showDeltas = true } = {}) {
   const changes = project.changes.filter((c) => c.sheetId === sheet.id);
   const revById = Object.fromEntries(project.revisions.map((r) => [r.id, r]));
   const issuedChange = new Set(changes.filter((c) => c.revisionId).map((c) => c.id));
@@ -162,7 +162,7 @@ export function sheetPrimitives(project, sheet, mode, { pendingRevisionCode = ''
   const prims = [];
   for (const m of marks) prims.push(...markPrimitives(m, mode, { issued: m.changeId && issuedChange.has(m.changeId), keepClouds }));
   // Deltas and change tags
-  for (const c of changes) {
+  if (showDeltas) for (const c of changes) {
     const cloud = marks.find((m) => m.changeId === c.id && m.tool === 'cloud');
     const at = deltaAnchor(c, cloud);
     if (!at) continue;

@@ -11,6 +11,8 @@ installs as an app (PWA), keeps everything on the laptop (IndexedDB, `.bes` proj
 - Change register with EPLAN-style locations (`=STRUCTURE/PAGE.COLUMN`, e.g. `=PUMPS1/12.4`), CSV export.
 - Issue a revision: redline PDF and clean as-built PDF (original kept as vector, side panel with the
   issuing party's branding and revision table), changes locked as incorporated.
+- Corrected drawing alone, to send back to a client: full size, no side panel, triangles or clouds. Made when issuing
+  (tick it under Output) or later from any issued revision.
 
 ## Module 2: Library
 - Catalogue of parts with cost, currency, landed-cost factor and markup; sell price in NGN:

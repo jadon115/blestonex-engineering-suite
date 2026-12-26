@@ -20,10 +20,15 @@ const INKC = rgb(0.1, 0.1, 0.1);
 const WHITE = rgb(1, 1, 1);
 const REDC = hexToRgb(RED);
 
-/** Output page size and placement of the original for a sheet. */
-export function layoutFor(sheet, outputSize) {
+/** Output page size and placement of the original for a sheet. Without the side panel the drawing fills the page. */
+export function layoutFor(sheet, outputSize, withPanel = true) {
   const landscape = sheet.widthPt >= sheet.heightPt;
   const [W, H] = outputSize === 'A3' ? (landscape ? A3 : [A3[1], A3[0]]) : [sheet.widthPt, sheet.heightPt];
+  if (!withPanel) {
+    const s = Math.min(W / sheet.widthPt, H / sheet.heightPt);
+    const ow = sheet.widthPt * s, oh = sheet.heightPt * s;
+    return { W, H, s, ox: (W - ow) / 2, oy: (H - oh) / 2, ow, oh, panel: null, k: 1 };
+  }
   const k = W / 836.22; // design scale: the layout was tuned on a 295 mm wide sheet
   const m = 6 * Math.min(k, 1.6);
   const panelW = Math.max(96, W * 0.12);
@@ -289,8 +294,36 @@ function drawPartyTitleBlock(page, L, r, ctx, fonts) {
 }
 
 /**
+ * What a viewer shows of a source page: its visible (crop) box, and the matrix that turns it upright.
+ * The matrix keeps the box's own width and height, so the caller can stretch it to the sheet size as usual.
+ */
+export function shownArea(page) {
+  const m = page.getMediaBox(), c = page.getCropBox();
+  let left = Math.max(m.x, c.x), bottom = Math.max(m.y, c.y);
+  let right = Math.min(m.x + m.width, c.x + c.width), top = Math.min(m.y + m.height, c.y + c.height);
+  if (right <= left || top <= bottom) { left = m.x; bottom = m.y; right = m.x + m.width; top = m.y + m.height; }
+  const w = right - left, h = top - bottom;
+  const angle = ((page.getRotation().angle % 360) + 360) % 360;
+  const matrix = {
+    90: [0, -h / w, w / h, 0, (-bottom * w) / h, h + (left * h) / w],
+    180: [-1, 0, 0, -1, right, top],
+    270: [0, h / w, -w / h, 0, (top * w) / h, (-left * h) / w],
+  }[angle] || [1, 0, 0, 1, -left, -bottom];
+  return { box: { left, bottom, right, top }, matrix };
+}
+
+/** The project as it stood when revision revId was issued: later changes and their marks left out. */
+export function projectAtRevision(project, revId) {
+  const upTo = new Set(project.revisions.slice(0, project.revisions.findIndex((r) => r.id === revId) + 1).map((r) => r.id));
+  const changes = project.changes.filter((c) => upTo.has(c.revisionId));
+  const ids = new Set(changes.map((c) => c.id));
+  return { ...project, changes, marks: project.marks.filter((m) => ids.has(m.changeId)) };
+}
+
+/**
  * Issue a set of sheets.
- * opts: {project, sheetIds, kind:'redline'|'asbuilt', revision:{code,date,by,description}, assets}
+ * kind 'corrected' is the as-built drawing alone, full size: no side panel, revision deltas or clouds.
+ * opts: {project, sheetIds, kind:'redline'|'asbuilt'|'corrected', revision:{code,date,by,description}, assets}
  * assets: {regularFont, boldFont: bytes; builtin(name)->bytes; file(fileId)->bytes}
  */
 export async function buildIssuePdf({ project, sheetIds, kind, revision, assets }) {
@@ -303,6 +336,8 @@ export async function buildIssuePdf({ project, sheetIds, kind, revision, assets 
   const party = project.parties.find((p) => p.id === project.meta.issuingPartyId) || project.parties[0];
   const logo = await loadLogo(out, party, assets);
   const sheets = sheetIds.map((id) => project.sheets.find((s) => s.id === id)).filter(Boolean);
+  if (!sheets.length) throw new Error('None of these sheets are in the project any more');
+  const corrected = kind === 'corrected';
 
   // Embed original pages per file in one call, so shared resources are copied once.
   const embedded = new Map(); // sheetId -> embedded page or image
@@ -317,7 +352,8 @@ export async function buildIssuePdf({ project, sheetIds, kind, revision, assets 
     if (file?.kind === 'pdf') {
       const src = await PDFDocument.load(bytes, { ignoreEncryption: false });
       const pages = list.map((sh) => src.getPage(sh.pageIndex));
-      const embs = await out.embedPages(pages);
+      const areas = pages.map(shownArea);
+      const embs = await out.embedPages(pages, areas.map((a) => a.box), areas.map((a) => a.matrix));
       list.forEach((sh, i) => embedded.set(sh.id, { kind: 'page', obj: embs[i] }));
     } else {
       const isPng = bytes[0] === 0x89 && bytes[1] === 0x50;
@@ -327,20 +363,20 @@ export async function buildIssuePdf({ project, sheetIds, kind, revision, assets 
   }
 
   for (const sh of sheets) {
-    const L = layoutFor(sh, project.settings.outputSize);
+    const L = layoutFor(sh, project.settings.outputSize, !corrected);
     const page = out.addPage([L.W, L.H]);
     const set = project.sets.find((s) => s.id === sh.setId);
     const emb = embedded.get(sh.id);
     if (emb) placeVisual(page, emb, { x: L.ox, y: L.oy, width: L.ow, height: L.oh });
     // thin frame around the original so the reduced sheet reads as a sheet
-    page.drawRectangle({ x: L.ox, y: L.oy, width: L.ow, height: L.oh, borderColor: LIGHT, borderWidth: 0.4 });
+    if (!corrected) page.drawRectangle({ x: L.ox, y: L.oy, width: L.ow, height: L.oh, borderColor: LIGHT, borderWidth: 0.4 });
 
-    const mode = kind === 'asbuilt' ? 'asbuilt' : 'redline';
-    const prims = sheetPrimitives(project, sh, mode, { pendingRevisionCode: revision.code, keepClouds: project.settings.keepCloudsOnAsBuilt, showChangeTags: true });
+    const mode = kind === 'redline' ? 'redline' : 'asbuilt';
+    const prims = sheetPrimitives(project, sh, mode, { pendingRevisionCode: revision.code, keepClouds: !corrected && project.settings.keepCloudsOnAsBuilt, showChangeTags: true, showDeltas: !corrected });
     drawPrims(page, prims, L, fonts);
 
     const ctx = { project, sheet: sh, set, party, logo, revision };
-    if (kind === 'asbuilt') {
+    if (mode === 'asbuilt') {
       const tb = set?.template?.fields?.titleBlock;
       if (sh.pageMode === 'rebrand' && tb) drawPartyTitleBlock(page, L, tb, ctx, fonts);
       if (sh.pageMode === 'new' || sh.kind === 'blank') {
@@ -350,6 +386,7 @@ export async function buildIssuePdf({ project, sheetIds, kind, revision, assets 
       }
     }
 
+    if (corrected) continue;
     const P = new Panel(page, L.panel, fonts, L.k);
     if (kind === 'asbuilt') {
       const rows = sheetRevisionRows(project, sh);
@@ -369,7 +406,7 @@ export async function buildIssuePdf({ project, sheetIds, kind, revision, assets 
       drawRedlinePanel(P, { ...ctx, changes });
     }
   }
-  out.setTitle(`${kind === 'asbuilt' ? 'As-built' : 'Redline'} ${revision.code}`);
+  out.setTitle(`${{ asbuilt: 'As-built', corrected: 'Corrected drawing' }[kind] || 'Redline'} ${revision.code}`);
   out.setProducer('Blestonex Engineering Suite');
   out.setCreator('Blestonex Engineering Suite');
   return out.save();
