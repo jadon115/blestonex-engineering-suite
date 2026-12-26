@@ -172,6 +172,7 @@ function Canvas({ project, sheet, ui }) {
   const [drag, setDrag] = useState(null); // transient interaction state
   const draft = ui.draft; // in-progress geometry for multi-click tools
   const spaceDown = useRef(false);
+  const lastPress = useRef(null); // previous line/wire press, to recognise a double-click
 
   // container size
   useEffect(() => {
@@ -307,6 +308,8 @@ function Canvas({ project, sheet, ui }) {
     }
     if (e.button !== 0) return;
     const tool = ui.tool;
+    // A tap is followed by a simulated mouse press, which would land on a just-opened text box's backdrop and close it.
+    if (e.pointerType === 'touch') e.preventDefault();
     const last = draft?.points?.[draft.points.length - 1];
     const p = snap(raw, { from: last || draft?.p1 || draft?.anchor, shift: e.shiftKey });
     if (tool === 'select') {
@@ -325,7 +328,16 @@ function Canvas({ project, sheet, ui }) {
       return;
     }
     if (tool === 'line' || tool === 'wire') {
-      if (e.detail >= 2 && draft?.points?.length >= 2) { await finishPolyline(); return; }
+      // pointerdown carries no click count (e.detail is always 0), so double-clicks are timed here
+      const prev = lastPress.current;
+      const slop = e.pointerType === 'touch' ? 20 : 6;
+      const isDouble = !!prev && e.timeStamp - prev.t < 450 && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) <= slop;
+      lastPress.current = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+      if (last && (isDouble || dist(p, last) * view.zoom < 3)) {
+        // a second press on the last point ends the line; on the very first point it adds nothing
+        if (draft.points.length >= 2) { lastPress.current = null; await finishPolyline(); }
+        return;
+      }
       const pts = draft?.points ? [...draft.points, p] : [p];
       setUi({ draft: { tool, points: pts } });
       return;
@@ -359,6 +371,13 @@ function Canvas({ project, sheet, ui }) {
       if (t !== null) addMark('symbol', { symbolId: sym.id, sym: copy, at: p, scale: 1, rot: 0 }, { text: t, size: 4.4 });
     }
   };
+
+  function undoPoint() {
+    const d = app.ui.draft;
+    if (!d?.points) return;
+    const pts = d.points.slice(0, -1);
+    setUi({ draft: pts.length ? { ...d, points: pts } : null });
+  }
 
   async function finishPolyline() {
     const d = app.ui.draft;
@@ -437,7 +456,7 @@ function Canvas({ project, sheet, ui }) {
       if (ctrl) return;
       if (e.key === 'Escape') { setUi({ draft: null, selection: [] }); setDrag(null); return; }
       if (e.key === 'Enter' && app.ui.draft?.points) { e.preventDefault(); await finishPolyline(); return; }
-      if (e.key === 'Backspace' && app.ui.draft?.points) { e.preventDefault(); const pts = app.ui.draft.points.slice(0, -1); setUi({ draft: pts.length ? { ...app.ui.draft, points: pts } : null }); return; }
+      if (e.key === 'Backspace' && app.ui.draft?.points) { e.preventDefault(); undoPoint(); return; }
       if ((e.key === 'Delete' || e.key === 'Backspace') && app.ui.selection.length) { e.preventDefault(); deleteSelection(); return; }
       if (e.key === 'PageDown' || e.key === 'PageUp') {
         const vis = app.project.sheets.filter((s) => !s.hidden);
@@ -529,6 +548,13 @@ function Canvas({ project, sheet, ui }) {
             <button onClick={fit} title="Fit sheet (F)">⤢</button>
             <span>{Math.round(z * 100)}%</span>
           </div>
+          {draft?.points && (
+            <div class="draft-ctl" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
+              <button class="primary" disabled={draft.points.length < 2} onClick={finishPolyline} title="Enter, or double-click the last point">✓ Finish {draft.tool}</button>
+              <button onClick={undoPoint} title="Backspace">Undo point</button>
+              <button onClick={() => setUi({ draft: null })} title="Esc">Cancel</button>
+            </div>
+          )}
           <StatusLine ui={ui} hover={hover} sheet={sheet} />
         </>
       )}
@@ -540,8 +566,8 @@ function StatusLine({ ui, hover, sheet }) {
   const tip = {
     select: 'Click a mark to select, drag to move. Drag empty space to pan. Del deletes.',
     cloud: 'Drag a rectangle around the area that changed. This starts a numbered change.',
-    line: 'Click points, double-click or Enter to finish. Shift = horizontal/vertical. Backspace removes the last point.',
-    wire: 'Click points along the new wire, double-click or Enter to finish, then type the wire number.',
+    line: 'Click each point. Double-click the last point, press Enter or use Finish line to end. Shift = horizontal/vertical. Backspace removes the last point.',
+    wire: 'Click points along the new wire. Double-click the last point, press Enter or use Finish wire to end, then type the wire number.',
     symbol: 'Choose a symbol above, then click where it goes.',
     text: 'Click where the text starts.',
     dimension: 'Click the two ends of the dimension.',

@@ -106,6 +106,7 @@ canvas.detail { position: absolute; pointer-events: none; }
 .snap { fill: none; stroke: #0a7d3a; } .snap.intersection { stroke: #0057b8; } .snap.mid { stroke: #b86e00; } .snap.grid, .snap.ortho, .snap.on { stroke: #555; }
 .canvas-msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 16px; } .canvas-msg.error { color: #ffd4d4; }
 .zoom-ctl { position: absolute; right: 10px; top: 10px; display: flex; gap: 4px; align-items: center; background: rgba(255,255,255,.92); padding: 4px; border-radius: 6px; font-size: 12px; }
+.draft-ctl { position: absolute; left: 50%; bottom: 48px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; background: rgba(255,255,255,.95); padding: 6px; border-radius: 8px; box-shadow: 0 1px 6px rgba(0,0,0,.3); cursor: default; } .draft-ctl button { white-space: nowrap; }
 .statusline { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; gap: 12px; padding: 3px 10px; background: rgba(255,255,255,.92); font-size: 12px; color: #333; }
 .sidepanel { background: #fff; border-left: 1px solid var(--line); overflow: auto; padding: 10px; } .sidepanel section { margin-bottom: 14px; }
 .chg { border: 1px solid var(--line); border-radius: 6px; padding: 6px; margin-bottom: 6px; } .chg.on { border-color: var(--green); } .chg.issued { background: var(--bg); }

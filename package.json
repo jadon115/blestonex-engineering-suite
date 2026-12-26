@@ -10,7 +10,8 @@
     "test:e2e": "node tests/e2e/run.mjs",
     "test:e2e:library": "node tests/e2e/library.mjs",
     "test:e2e:panel": "node tests/e2e/panel.mjs",
-    "test:e2e:loops": "node tests/e2e/loops.mjs"
+    "test:e2e:loops": "node tests/e2e/loops.mjs",
+    "test:e2e:lines": "node tests/e2e/lines.mjs"
   },
   "author": "",
   "license": "UNLICENSED",
