@@ -261,3 +261,14 @@ td.checks { min-width: 200px; } .way-table td.checks { min-width: 260px; } td.ch
   .rec-table tr[data-key] { border-bottom: 1px solid var(--line); } .rec-table tr[data-key] td { border: none; min-width: 0; max-width: none; } .rec-table tr[data-key] td:nth-child(3), .rec-table tr[data-key] td.reason { grid-column: 1 / -1; min-width: 0; }
   .rec-table tr[data-key] td:nth-child(4) { grid-column: 1; grid-row: 4; text-align: left; } .rec-table tr[data-key] td:nth-child(6) { grid-column: 2; grid-row: 4; } .rec-table tr[data-key] td:nth-child(2)::before { content: 'Qty '; color: var(--muted); }
 }
+.brief-text { width: 100%; font: inherit; padding: 10px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 10px; }
+.brief-read p { white-space: pre-wrap; margin: 6px 0 0; line-height: 1.7; } .brief-read { padding: 10px 14px; }
+mark { background: none; color: inherit; } mark.w-used { background: #dff3e4; border-radius: 3px; padding: 0 2px; } mark.w-unused { background: #fff3d6; color: #8a5a00; border-bottom: 2px solid #d99a1c; padding: 0 2px; }
+.brief-table td { vertical-align: top; padding: 6px 4px; } .brief-table input.narrow { width: 64px; min-width: 50px; } .brief-table select { min-width: 190px; max-width: 320px; } .advisor-page .table-wrap + h3 { margin-top: 18px; } .brief-table td:last-child { min-width: 240px; } .brief-table tr.skipped td { opacity: .5; } .brief-answers { margin-bottom: 14px; }
+@media (max-width: 760px) {
+  .brief-table thead { display: none; } .brief-table, .brief-table tbody { display: block; }
+  .brief-table tr { display: grid; grid-template-columns: 34px 1fr 1fr 1fr; padding: 8px 0; border-bottom: 1px solid var(--line); } .brief-table td { border: 0; min-width: 0; }
+  .brief-table td:nth-child(1) { grid-row: 1 / 4; } .brief-table td:nth-child(4) { grid-column: 2 / -1; grid-row: 1; } .brief-table td:nth-child(6) { grid-column: 2 / -1; grid-row: 3; }
+  .brief-table td:nth-child(2):not(:empty)::before { content: 'Qty '; } .brief-table td:nth-child(3):not(:empty)::before { content: 'Standby '; } .brief-table td:nth-child(5):not(:empty)::before { content: 'kW '; }
+  .brief-table input.narrow { display: block; }
+}

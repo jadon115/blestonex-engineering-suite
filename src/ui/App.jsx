@@ -87,7 +87,7 @@ export function App() {
               </nav>
             ) : route.tab === 'advisor' ? (
               <nav class="tabs" role="tablist" aria-label="Project Advisor steps">
-                {ADVISOR_STEPS.map((t, i) => <button role="tab" aria-selected={(route.astep || 'questions') === t.id} class={(route.astep || 'questions') === t.id ? 'on' : ''} onClick={() => navigate({ tab: 'advisor', astep: t.id })} data-astep={t.id}><small class="stepno">{i + 1}</small> {t.label}</button>)}
+                {ADVISOR_STEPS.map((t, i) => <button role="tab" aria-selected={(route.astep || 'brief') === t.id} class={(route.astep || 'brief') === t.id ? 'on' : ''} onClick={() => navigate({ tab: 'advisor', astep: t.id })} data-astep={t.id}><small class="stepno">{i + 1}</small> {t.label}</button>)}
                 <button role="tab" aria-selected={false} onClick={() => navigate({ tab: 'project' })}>Project</button>
               </nav>
             ) : (
