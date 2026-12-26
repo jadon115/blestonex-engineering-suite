@@ -1,11 +1,19 @@
 // Issue: redline PDF and as-built reissue from the same marks.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { app, useApp, commit, getFile, putFile, toast } from './state.js';
-import { buildIssuePdf, sheetLabel } from '../export/issue.js';
+import { buildIssuePdf, projectAtRevision, sheetLabel } from '../export/issue.js';
 import { issueBlockers, nextRevisionCode, todayISO, fileName, newId, formatDate } from '../core/model.js';
 import { downloadBytes } from '../storage/besfile.js';
 import { pdfjs } from '../pdf/pdf.js';
 import { Modal, confirmBox } from './common.jsx';
+
+const KIND = {
+  redline: { name: 'Redline', file: 'REDLINE' },
+  asbuilt: { name: 'As-built', file: 'AS-BUILT' },
+  corrected: { name: 'Corrected drawing', file: 'CORRECTED' },
+};
+const docNameFor = (project, sheetId) => project.sets.find((s) => s.id === project.sheets.find((x) => x.id === sheetId)?.setId)?.docNumber || project.meta.number || 'drawing';
+const outName = (project, sheetIds, code, kind) => fileName(project.settings.fileNamePattern, { doc: docNameFor(project, sheetIds[0]), rev: code, kind: KIND[kind].file });
 
 const assetCache = {};
 async function asset(name) {
@@ -68,45 +76,40 @@ export function Issue() {
   const build = async (kind) => buildIssuePdf({ project: app.project, sheetIds: ids, kind, revision: revision(), assets: await issueAssets() });
 
   const doPreview = async (kind) => {
-    setBusy(`Building ${kind === 'asbuilt' ? 'as-built' : 'redline'} preview…`);
+    setBusy(`Building ${KIND[kind].name.toLowerCase()} preview…`);
     try { setPreview({ kind, bytes: await build(kind) }); } catch (e) { toast(`Preview failed: ${e.message}`, 'error', 0); } finally { setBusy(''); }
   };
-
-  const set0 = project.sets.find((s) => s.id === project.sheets.find((x) => x.id === ids[0])?.setId);
-  const docName = set0?.docNumber || project.meta.number || 'drawing';
 
   const issueRedline = async () => {
     setBusy('Building redline PDF…');
     try {
       const bytes = await build('redline');
-      const name = fileName(project.settings.fileNamePattern, { doc: docName, rev: rev.code, kind: 'REDLINE' });
+      const name = outName(project, ids, rev.code, 'redline');
       downloadBytes(bytes, name, 'application/pdf');
       toast(`Redline PDF saved as ${name}`, 'ok');
     } catch (e) { toast(`Redline failed: ${e.message}`, 'error', 0); } finally { setBusy(''); }
   };
 
   const issueAsBuilt = async () => {
-    const ok = await confirmBox({ title: `Issue revision ${rev.code}`, message: `This builds the redline and the as-built PDFs for ${ids.length} sheet(s) and locks revision ${rev.code}.\nIssued changes can no longer be edited; later corrections go in a new revision.`, okLabel: `Issue revision ${rev.code}` });
+    const kinds = ['asbuilt', 'redline', ...(project.settings.correctedCopy ? ['corrected'] : [])];
+    const ok = await confirmBox({ title: `Issue revision ${rev.code}`, message: `This builds the redline and the as-built PDFs${kinds.includes('corrected') ? ', plus the corrected drawing without the side panel,' : ''} for ${ids.length} sheet(s) and locks revision ${rev.code}.\nIssued changes can no longer be edited; later corrections go in a new revision.`, okLabel: `Issue revision ${rev.code}` });
     if (!ok) return;
     setBusy('Building as-built and redline PDFs…');
     try {
       const r = revision();
-      const red = await buildIssuePdf({ project: app.project, sheetIds: ids, kind: 'redline', revision: r, assets: await issueAssets() });
-      const asb = await buildIssuePdf({ project: app.project, sheetIds: ids, kind: 'asbuilt', revision: r, assets: await issueAssets() });
-      const redName = fileName(project.settings.fileNamePattern, { doc: docName, rev: r.code, kind: 'REDLINE' });
-      const asbName = fileName(project.settings.fileNamePattern, { doc: docName, rev: r.code, kind: 'AS-BUILT' });
-      const f1 = await putFile(red), f2 = await putFile(asb);
+      const outs = [];
+      for (const kind of kinds) {
+        const bytes = await buildIssuePdf({ project: app.project, sheetIds: ids, kind, revision: r, assets: await issueAssets() });
+        outs.push({ kind, bytes, name: outName(project, ids, r.code, kind), fileId: (await putFile(bytes)).id });
+      }
       commit((p) => {
         const revId = newId('rev');
-        p.revisions.push({ id: revId, code: r.code, date: r.date, by: r.by, description: r.description, sheetIds: ids, sheetDescriptions: r.sheetDescriptions, issuedAt: new Date().toISOString(), outputs: [{ fileId: f1.id, name: redName, kind: 'redline' }, { fileId: f2.id, name: asbName, kind: 'asbuilt' }] });
+        p.revisions.push({ id: revId, code: r.code, date: r.date, by: r.by, description: r.description, sheetIds: ids, sheetDescriptions: r.sheetDescriptions, issuedAt: new Date().toISOString(), outputs: outs.map(({ fileId, name, kind }) => ({ fileId, name, kind })) });
         for (const c of p.changes) if (ids.includes(c.sheetId) && !c.revisionId) { c.revisionId = revId; c.status = 'incorporated'; }
-        for (const f of [{ id: f1.id, name: redName, size: red.length }, { id: f2.id, name: asbName, size: asb.length }]) {
-          if (!p.files.some((x) => x.id === f.id)) p.files.push({ id: f.id, name: f.name, mime: 'application/pdf', size: f.size, kind: 'output' });
-        }
+        for (const o of outs) addOutputFile(p, o);
       });
-      downloadBytes(asb, asbName, 'application/pdf');
-      setTimeout(() => downloadBytes(red, redName, 'application/pdf'), 400);
-      toast(`Revision ${r.code} issued: ${asbName} and ${redName}. Save the project file (Ctrl+S) to keep a copy.`, 'ok', 9000);
+      outs.forEach((o, i) => setTimeout(() => downloadBytes(o.bytes, o.name, 'application/pdf'), i * 400));
+      toast(`Revision ${r.code} issued: ${outs.map((o) => o.name).join(', ')}. Save the project file (Ctrl+S) to keep a copy.`, 'ok', 9000);
       setRev({ code: nextRevisionCode([...prevCodes, r.code]), date: todayISO(), by: rev.by, description: '' });
     } catch (e) {
       toast(`Issue failed, nothing was locked: ${e.message}`, 'error', 0);
@@ -142,6 +145,7 @@ export function Issue() {
             <label class="field"><span>Sheet size</span><select value={project.settings.outputSize} onChange={(e) => commit((p) => { p.settings.outputSize = e.currentTarget.value; })}><option value="original">Same as original</option><option value="A3">A3</option></select></label>
             <label class="field"><span>Delta shows</span><select value={project.settings.deltaLabel} onChange={(e) => commit((p) => { p.settings.deltaLabel = e.currentTarget.value; })}><option value="revision">Revision code</option><option value="change">Change number</option></select></label>
             <label class="field"><span><input type="checkbox" checked={project.settings.keepCloudsOnAsBuilt} onChange={(e) => commit((p) => { p.settings.keepCloudsOnAsBuilt = e.currentTarget.checked; })} /> Keep clouds on the as-built</span></label>
+            <label class="field"><span><input type="checkbox" checked={!!project.settings.correctedCopy} onChange={(e) => commit((p) => { p.settings.correctedCopy = e.currentTarget.checked; })} /> Also save the corrected drawing alone (no side panel)</span></label>
           </div>
         </section>
       </div>
@@ -152,6 +156,7 @@ export function Issue() {
       <div class="row actions">
         <button disabled={!!busy || !ids.length} onClick={() => doPreview('redline')}>Preview redline</button>
         <button disabled={!!busy || !ids.length} onClick={() => doPreview('asbuilt')}>Preview as-built</button>
+        <button disabled={!!busy || !ids.length} onClick={() => doPreview('corrected')} title="The corrected drawing alone: full size, no side panel, triangles or clouds">Preview corrected drawing</button>
         <span class="grow" />
         <button disabled={!!busy || blockers.length > 0} onClick={issueRedline} title="Download the redline PDF without locking anything">Download redline only</button>
         <button class="primary" disabled={!!busy || blockers.length > 0} onClick={issueAsBuilt}>Issue revision {rev.code || '…'}</button>
@@ -164,7 +169,29 @@ export function Issue() {
   );
 }
 
+function addOutputFile(p, o) {
+  if (!p.files.some((x) => x.id === o.fileId)) p.files.push({ id: o.fileId, name: o.name, mime: 'application/pdf', size: o.bytes.length, kind: 'output' });
+}
+
+/** Makes the corrected drawing for a revision issued without one, and keeps it with that revision. */
+async function makeCorrected(rev) {
+  const project = app.project;
+  const bytes = await buildIssuePdf({ project: projectAtRevision(project, rev.id), sheetIds: rev.sheetIds, kind: 'corrected', revision: rev, assets: await issueAssets() });
+  const o = { kind: 'corrected', bytes, name: outName(project, rev.sheetIds, rev.code, 'corrected'), fileId: (await putFile(bytes)).id };
+  commit((p) => {
+    const r = p.revisions.find((x) => x.id === rev.id);
+    r.outputs = [...(r.outputs || []), { fileId: o.fileId, name: o.name, kind: o.kind }];
+    addOutputFile(p, o);
+  });
+  downloadBytes(bytes, o.name, 'application/pdf');
+}
+
 function History({ project }) {
+  const [making, setMaking] = useState(null);
+  const make = async (r) => {
+    setMaking(r.id);
+    try { await makeCorrected(r); } catch (e) { toast(`Corrected drawing failed: ${e.message}`, 'error', 0); } finally { setMaking(null); }
+  };
   if (!project.revisions.length) return null;
   return (
     <section class="card">
@@ -175,7 +202,8 @@ function History({ project }) {
           {project.revisions.slice().reverse().map((r) => (
             <tr>
               <td><b>{r.code}</b></td><td>{formatDate(r.date)}</td><td>{r.by}</td><td>{r.sheetIds.length}</td>
-              <td class="row">{(r.outputs || []).map((o) => <button class="small" onClick={async () => { try { downloadBytes(await getFile(o.fileId), o.name, 'application/pdf'); } catch (e) { toast(e.message, 'error'); } }}>{o.kind === 'asbuilt' ? 'As-built PDF' : 'Redline PDF'}</button>)}</td>
+              <td class="row">{(r.outputs || []).map((o) => <button class="small" onClick={async () => { try { downloadBytes(await getFile(o.fileId), o.name, 'application/pdf'); } catch (e) { toast(e.message, 'error'); } }}>{KIND[o.kind]?.name || 'Redline'} PDF</button>)}
+                {!(r.outputs || []).some((o) => o.kind === 'corrected') && <button class="small" disabled={!!making} title="Make the corrected drawing alone: full size, no side panel" onClick={() => make(r)}>{making === r.id ? 'Making…' : 'Make corrected drawing PDF'}</button>}</td>
             </tr>
           ))}
         </tbody>
@@ -210,7 +238,7 @@ export function Preview({ data, onClose, title }) {
     return () => task?.cancel();
   }, [doc, n]);
   return (
-    <Modal title={title || `${data.kind === 'asbuilt' ? 'As-built' : 'Redline'} preview`} wide onClose={onClose}
+    <Modal title={title || `${KIND[data.kind]?.name || 'Redline'} preview`} wide onClose={onClose}
       actions={<><button disabled={n <= 1} onClick={() => setN(n - 1)}>◀</button><span>Page {n} of {doc?.numPages || '…'}</span><button disabled={!doc || n >= doc.numPages} onClick={() => setN(n + 1)}>▶</button><button onClick={onClose}>Close</button></>}>
       <canvas ref={canvas} class="preview-canvas" />
     </Modal>

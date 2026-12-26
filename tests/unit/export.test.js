@@ -78,6 +78,20 @@ run('client sample set (tests/fixtures/sample.local.json)', () => {
     });
   }
 
+  it('builds the corrected drawing alone', async () => {
+    const ids = S.project.sheets.map((s) => s.id);
+    const bytes = await buildIssuePdf({ project: S.project, sheetIds: ids, kind: 'corrected', revision: { code: '0', date: '2026-12-19', by: 'NO', description: 'x' }, assets: assets({ [S.fileId]: S.bytes }) });
+    fs.writeFileSync(`${OUT}/corrected.pdf`, bytes);
+    const pg = await (await openPdf(bytes)).getPage(1);
+    expect(pg.view[2]).toBeCloseTo(836.22, 1);
+    expect(pg.view[3]).toBeCloseTo(589.606, 1);
+    const text = execFileSync('pdftotext', ['-f', '1', '-l', '1', `${OUT}/corrected.pdf`, '-']).toString();
+    expect(text).toContain(SAMPLE.keptText);
+    expect(text).toContain('SPARE');
+    expect(text).not.toMatch(/AS-BUILT|www\.blestonex\.com|REVISIONS/);
+    expect(Buffer.from(bytes).toString('latin1')).not.toMatch(/\/JavaScript|\/JS\s/);
+  });
+
   it('A3 output scales up and keeps everything on the page', async () => {
     S.project.settings.outputSize = 'A3';
     const bytes = await buildIssuePdf({ project: S.project, sheetIds: [S.project.sheets[0].id], kind: 'asbuilt', revision: { code: '0', date: '2026-12-19', by: 'NO', description: 'x' }, assets: assets({ [S.fileId]: S.bytes }) });

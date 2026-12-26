@@ -45,6 +45,7 @@ export function createProject({ number = '', name = '', client = '', site = '' }
       outputSize: 'original', // 'original' | 'A3'
       deltaLabel: 'revision', // 'revision' | 'change'
       keepCloudsOnAsBuilt: false,
+      correctedCopy: false, // issuing also makes the corrected drawing without the side panel
       fileNamePattern: '{doc}_{rev}_{kind}',
       symbolStandard: 'iec', // 'iec' | 'ansi'
       sheetSize: 'A4', // generated drawings (Panel Designer, Loops): 'A4' | 'A3', landscape
