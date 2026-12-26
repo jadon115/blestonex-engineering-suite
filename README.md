@@ -59,6 +59,22 @@ Single-line diagrams of the power supply, for low voltage (400/230 V, 50 Hz unle
 Limits: cable ratings are not built in (without one, the cable is reported as "not checked"). The fault level is
 In ÷ uk at the transformer, not a short-circuit study. No grading, arc flash or motor-start voltage dip.
 
+## Module 6: Project Advisor
+
+From a list of equipment to a recommended control system, starters, instruments and panel parts, each with its reason, and a priced early estimate.
+
+1. **Questions**: only what the rules use. "Not sure" uses a stated assumption, which is printed.
+2. **Equipment**: motors, valves, instruments and panels; each type brings its usual signals.
+3. **Recommendations**: every line shows its working, its rule and the other parts that fit. Choose your own part, change a quantity, lock a line, or mark it not needed.
+4. **BOQ & issue**: estimate with manual lines and a branded PDF (BOQ, reasons, equipment and signals, assumptions, open points). The total is marked incomplete while any part or price is missing.
+5. **Send to modules**: motors to the SLD, signals to a panel's I/O list. It only adds rows; it never changes or doubles one.
+
+The rules, equipment types and control platforms are in Library > Advisor and are edited in forms. The starter rules are common practice, not a standard, and stay marked "not reviewed" until you accept them. A project keeps its own copy of the rules. Part numbers come only from the Library. Limits of a controller that could not be confirmed from the maker are shown as "not checked".
+
+Not worked out here: enclosure size and heat, PLC memory and speed, cable and breaker sizes, safety levels, and hazardous-area loop calculations.
+
+`tests/unit/advisor-reference.py` is a second calculation of channel and module counts, written apart from the app.
+
 ## Develop
 ```
 npm install
@@ -69,6 +85,7 @@ npm run build && npm run test:e2e:library   # Library end-to-end in Chrome (made
 npm run build && npm run test:e2e:panel     # Panel Designer, same
 npm run build && npm run test:e2e:loops     # Loops, same
 npm run build && npm run test:e2e:sld       # SLD, same
+npm run build && npm run test:e2e:advisor   # Project Advisor, same
 ```
 The price formula is checked against an independent table made with Python's exact decimal maths
 (`tests/unit/price-table.py` writes `price-table.json`).

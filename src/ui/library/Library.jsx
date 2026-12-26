@@ -6,6 +6,7 @@ import { Catalogue } from './Catalogue.jsx';
 import { Rates } from './Rates.jsx';
 import { Symbols } from './Symbols.jsx';
 import { Typicals } from './Typicals.jsx';
+import { AdvisorRules } from './AdvisorRules.jsx';
 import { Branding } from './Branding.jsx';
 import { LibFile, backupDue } from './LibFile.jsx';
 
@@ -14,6 +15,7 @@ const SECTIONS = [
   { id: 'rates', label: 'Rates & markups' },
   { id: 'symbols', label: 'Symbols' },
   { id: 'typicals', label: 'Typicals' },
+  { id: 'advisor', label: 'Advisor' },
   { id: 'branding', label: 'Branding' },
   { id: 'backup', label: 'Backup' },
 ];
@@ -55,6 +57,7 @@ export function Library() {
         {section === 'rates' && <Rates store={store} />}
         {section === 'symbols' && <Symbols store={store} />}
         {section === 'typicals' && <Typicals store={store} />}
+        {section === 'advisor' && <AdvisorRules store={store} />}
         {section === 'branding' && <Branding store={store} />}
         {section === 'backup' && <LibFile store={store} />}
       </main>

@@ -374,7 +374,7 @@ describe('projects use library prices', () => {
     p.schemaVersion = 1;
     p.marks = [{ id: 'm', tool: 'symbol', geom: { symbolId: 'fuse', at: { x: 1, y: 2 }, scale: 1, rot: 0 }, text: 'F1' }];
     const q = migrateProject(p);
-    expect(q.schemaVersion).toBe(5);
+    expect(q.schemaVersion).toBe(6);
     expect(q.catalogue).toEqual([]);
     expect(q.boqLines).toEqual([]);
     expect(q.settings.symbolStandard).toBe('iec');

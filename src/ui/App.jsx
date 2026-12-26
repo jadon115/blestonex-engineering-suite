@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { app, useApp, navigate, saveProjectFile, closeProject, openProject, newProject, listProjects, deleteProject, importBesBytes, toast, autosaveNow } from './state.js';
+import { app, useApp, navigate, undo, redo, saveProjectFile, closeProject, openProject, newProject, listProjects, deleteProject, importBesBytes, toast, autosaveNow } from './state.js';
 import { Workspace } from './Workspace.jsx';
 import { Sheets } from './Sheets.jsx';
 import { Register } from './Register.jsx';
@@ -9,6 +9,7 @@ import { Library } from './library/Library.jsx';
 import { PanelDesigner, PANEL_STEPS } from './panel/Panel.jsx';
 import { Loops, LOOP_STEPS } from './loop/Loops.jsx';
 import { Sld, SLD_STEPS } from './sld/Sld.jsx';
+import { Advisor, ADVISOR_STEPS } from './advisor/Advisor.jsx';
 import { Modal, confirmBox, choiceBox } from './common.jsx';
 import { pickFiles } from '../storage/besfile.js';
 
@@ -17,7 +18,7 @@ const MODULES = [
   { id: 'panel', label: 'Panel Designer', ready: true },
   { id: 'loop', label: 'Loops', ready: true },
   { id: 'sld', label: 'SLD', ready: true },
-  { id: 'advisor', label: 'Project Advisor' },
+  { id: 'advisor', label: 'Project Advisor', ready: true },
   { id: 'library', label: 'Library', ready: true },
 ];
 
@@ -36,7 +37,13 @@ export function App() {
 
   useEffect(() => {
     const k = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (app.project) saveProjectFile({ saveAs: e.shiftKey }); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (app.project) saveProjectFile({ saveAs: e.shiftKey }); return; }
+      // undo in the modules made of forms (the drawing workspace and the Library handle their own)
+      const key = e.key.toLowerCase(), typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName);
+      if (!(e.ctrlKey || e.metaKey) || (key !== 'z' && key !== 'y') || typing || document.querySelector('.modal-back')) return;
+      if (!app.project || app.route.screen !== 'project' || !PROJECT_MODULES[app.route.tab]) return;
+      e.preventDefault();
+      if (key === 'y' || e.shiftKey) redo(); else undo();
     };
     window.addEventListener('keydown', k);
     const vis = () => { if (document.visibilityState === 'hidden') autosaveNow(); };
@@ -78,6 +85,11 @@ export function App() {
                 {SLD_STEPS.map((t, i) => <button role="tab" aria-selected={(route.sstep || 'supply') === t.id} class={(route.sstep || 'supply') === t.id ? 'on' : ''} onClick={() => navigate({ tab: 'sld', sstep: t.id })} data-sstep={t.id}><small class="stepno">{i + 1}</small> {t.label}</button>)}
                 <button role="tab" aria-selected={false} onClick={() => navigate({ tab: 'project' })}>Project</button>
               </nav>
+            ) : route.tab === 'advisor' ? (
+              <nav class="tabs" role="tablist" aria-label="Project Advisor steps">
+                {ADVISOR_STEPS.map((t, i) => <button role="tab" aria-selected={(route.astep || 'questions') === t.id} class={(route.astep || 'questions') === t.id ? 'on' : ''} onClick={() => navigate({ tab: 'advisor', astep: t.id })} data-astep={t.id}><small class="stepno">{i + 1}</small> {t.label}</button>)}
+                <button role="tab" aria-selected={false} onClick={() => navigate({ tab: 'project' })}>Project</button>
+              </nav>
             ) : (
               <nav class="tabs" role="tablist">
                 {TABS.map((t) => <button role="tab" aria-selected={route.tab === t.id} class={route.tab === t.id ? 'on' : ''} onClick={() => navigate({ tab: t.id })}>{t.label}{t.id === 'register' ? <CountBadge /> : null}</button>)}
@@ -93,6 +105,7 @@ export function App() {
             {route.tab === 'panel' && <PanelDesigner />}
             {route.tab === 'loop' && <Loops />}
             {route.tab === 'sld' && <Sld />}
+            {route.tab === 'advisor' && <Advisor />}
           </main>
         </>
       )}
@@ -108,7 +121,7 @@ function currentModule(route) {
 }
 
 // modules with their own tab inside a project, and what they are called in a sentence
-const PROJECT_MODULES = { panel: 'Panel Designer works', loop: 'Loops work', sld: 'the SLD works' };
+const PROJECT_MODULES = { panel: 'Panel Designer works', loop: 'Loops work', sld: 'the SLD works', advisor: 'the Advisor works' };
 
 function openModule(id, project) {
   if (id === 'library') { navigate({ screen: 'library' }); return; }

@@ -241,3 +241,23 @@ td.checks { min-width: 200px; } .way-table td.checks { min-width: 260px; } td.ch
 .rowtable .way-details .narrow { width: 100%; }
 .way-table thead th { z-index: 3; } .way-table tr:not(.details) > :first-child { position: sticky; left: 0; background: var(--bg); z-index: 2; min-width: 84px; } .way-table thead tr:not(.details) > th:first-child { z-index: 4; background: #fff; }
 .way-table .tag { margin-left: 0; }
+
+/* Project Advisor */
+.questions { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px 24px; }
+.question .field { margin-bottom: 4px; } .question .qlabel { color: var(--ink); font-size: 13px; font-weight: 600; } .question select, .question input { width: 100%; }
+.advisor-page .add-row { gap: 8px 14px; } .add-row input.narrow { width: 70px; }
+.signal-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; } .signal-totals > div { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; } .signal-totals b { font-size: 18px; } .signal-totals small { display: block; }
+.eq-table input:not([type=checkbox]):not(.narrow) { min-width: 100px; } .eq-table input.narrow { width: 70px; min-width: 60px; } .eq-table td.center { text-align: center; } .eq-table select { min-width: 72px; }
+.rec-table td { vertical-align: top; padding: 6px; } .rec-table td.reason { min-width: 220px; max-width: 420px; } .rec-table .rec-group th { text-align: left; background: var(--green-2); color: var(--green); position: static; }
+.rec-table tr.skipped td { opacity: .6; }
+.advisor-page .table-wrap { max-height: none; }
+.why .row { margin: 8px 0; } .why { white-space: normal; } .why-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; } .why h4 { margin: 4px 0 8px; } .why select { max-width: 100%; }
+.why .working td { padding: 3px 10px 3px 0; } .alt { display: flex; gap: 8px; align-items: flex-start; border-bottom: 1px solid var(--line); padding: 4px 0; }
+.adv-list { margin-top: 10px; } .listbtn small .tag { display: inline-block; }
+@media (max-width: 760px) { .why-cols { grid-template-columns: 1fr; } .signal-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); } .questions { grid-template-columns: 1fr; } .rec-table td.reason { min-width: 180px; } }
+@media (max-width: 760px) { /* recommendations read as cards, so nothing important needs sideways scrolling */
+  .rec-table, .rec-table tbody { display: block; } .rec-table thead { display: none; }
+  .rec-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; } .rec-table tr.details, .rec-table .rec-group { display: block; } .rec-table .rec-group th, .rec-table tr.details > td { display: block; }
+  .rec-table tr[data-key] { border-bottom: 1px solid var(--line); } .rec-table tr[data-key] td { border: none; min-width: 0; max-width: none; } .rec-table tr[data-key] td:nth-child(3), .rec-table tr[data-key] td.reason { grid-column: 1 / -1; min-width: 0; }
+  .rec-table tr[data-key] td:nth-child(4) { grid-column: 1; grid-row: 4; text-align: left; } .rec-table tr[data-key] td:nth-child(6) { grid-column: 2; grid-row: 4; } .rec-table tr[data-key] td:nth-child(2)::before { content: 'Qty '; color: var(--muted); }
+}
