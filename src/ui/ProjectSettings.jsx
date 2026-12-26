@@ -84,9 +84,11 @@ function PartsList({ project, store }) {
   };
   const setLine = (id, patch) => commit((p) => { const l = p.boqLines.find((x) => x.id === id); Object.assign(l, patch); });
   const remove = (id) => commit((p) => {
+    const gone = p.boqLines.find((x) => x.id === id)?.itemId;
     p.boqLines = p.boqLines.filter((x) => x.id !== id);
-    const used = new Set(p.boqLines.map((l) => l.itemId));
-    p.catalogue = p.catalogue.filter((c) => used.has(c.id));
+    // only this part's copy may go: the panels' and boards' BOQs use the other copies
+    const used = JSON.stringify([p.boqLines, p.assemblies, p.feeders, p.cables, p.sld]).includes(gone);
+    if (!used) p.catalogue = p.catalogue.filter((c) => c.id !== gone);
   });
   const exportCSV = () => {
     const rows = [['Manufacturer', 'Part number', 'Description', 'Qty', 'Unit', 'Unit sell NGN', 'Extended NGN', 'Cost', 'Currency', 'Rate used', 'Rate date', 'Priced on', 'Note']];

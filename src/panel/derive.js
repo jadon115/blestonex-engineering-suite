@@ -63,7 +63,7 @@ function routeViaBox(L, jb, cable, spur) {
 }
 
 /** Library-like lookup of catalogue items: project copies first, then the live library. */
-function itemFinder(project, lib) {
+export function itemFinder(project, lib) {
   const byKey = new Map(), byId = new Map();
   if (lib?.items) for (const it of lib.items.values()) { byId.set(it.id, { item: it, snap: null }); byKey.set(itemKey(it.manufacturer, it.partNumber), it.id); }
   for (const s of project.catalogue || []) { const e = byId.get(s.id) || { item: null }; byId.set(s.id, { ...e, snap: s }); if (!byKey.has(s.key)) byKey.set(s.key, s.id); }
@@ -251,8 +251,8 @@ function priceFrom(entry) {
   return { unit: isNum(sell) ? sell : null, copied: !!entry?.snap };
 }
 
-/** BOQ lines derived from what is placed, plus the panel's manual lines. Prices only from the project's copies. */
-export function deriveBoq(project, panel, loops, cableUse, finder, lib, boxes = []) {
+/** Collects BOQ lines and prices them. Prices only from the project's copies. finish(manualLines) returns the BOQ. */
+export function boqBook(finder) {
   const lines = new Map(); // key -> line
   const warnings = [];
   const add = (key, base, qty, source) => {
@@ -273,6 +273,34 @@ export function deriveBoq(project, panel, loops, cableUse, finder, lib, boxes = 
       addItem(acc.itemId, Math.ceil(qty / per) * (Number(acc.qty) || 1), `accessory of ${it.partNumber}`);
     }
   };
+  const finish = (manualLines) => {
+    const out = [...lines.values()].map((l) => {
+      const e = l.itemId ? finder.byId(l.itemId) : null;
+      const pr = priceFrom(e);
+      const live = !pr.copied && e?.item ? 'not copied' : null;
+      const ext = isNum(pr.unit) ? Math.round(pr.unit * l.qty * 100) / 100 : null;
+      return { ...l, unitPrice: pr.unit, ext, copied: pr.copied, live };
+    });
+    for (const m of manualLines || []) {
+      const e = m.itemId ? finder.byId(m.itemId) : null;
+      const it = e ? (e.snap || e.item) : null;
+      const override = isNum(m.price) ? m.price : null;
+      const unitPrice = override ?? priceFrom(e).unit;
+      out.push({ key: `manual:${m.id}`, manualId: m.id, itemId: m.itemId || null, manufacturer: it?.manufacturer || '', partNumber: it?.partNumber || '', description: m.description || it?.description || '', unit: m.unit || it?.unit || 'each', qty: Number(m.qty) || 0, sources: [m.reason ? `manual: ${m.reason}` : 'manual'], unitPrice, ext: isNum(unitPrice) ? Math.round(unitPrice * (Number(m.qty) || 0) * 100) / 100 : null, copied: override !== null || !!e?.snap, manual: true, override: override !== null });
+      if (!m.reason) warnings.push(`Manual BOQ line "${m.description || it?.partNumber || ''}" has no reason`);
+    }
+    let total = 0, unpriced = 0, notCopied = 0;
+    for (const l of out) { if (isNum(l.ext)) total += l.ext; else unpriced++; if (l.itemId && !l.copied) notCopied++; }
+    if (unpriced) warnings.push(`${unpriced} BOQ line(s) have no price`);
+    if (notCopied) warnings.push(`${notCopied} BOQ line(s) use library items whose prices are not copied into the project yet (BOQ: Copy prices)`);
+    return { lines: out, total: Math.round(total * 100) / 100, unpriced, notCopied, currency: 'NGN', warnings };
+  };
+  return { add, addItem, finish };
+}
+
+/** BOQ lines derived from what is placed, plus the panel's manual lines. Prices only from the project's copies. */
+export function deriveBoq(project, panel, loops, cableUse, finder, lib, boxes = []) {
+  const { add, addItem, finish } = boqBook(finder);
   // a panel by others is not supplied here: only its field cables and junction boxes are counted
   if (!panel.byOthers) for (const L of loops) {
     if (!L.exp) continue;
@@ -300,26 +328,7 @@ export function deriveBoq(project, panel, loops, cableUse, finder, lib, boxes = 
     if (c.itemId && isNum(c.lengthM)) addItem(c.itemId, c.lengthM, c.tag);
     else add(`cable:${c.id}`, { itemId: c.itemId || null, description: `Cable ${c.tag} ${c.type} ${c.cores}x${c.mm2 ?? '?'} mm²${c.itemId ? '' : ' (choose the catalogue item)'}`, unit: 'm', unresolved: !c.itemId, noLength: !isNum(c.lengthM) }, isNum(c.lengthM) ? c.lengthM : 0, c.tag);
   }
-  const out = [...lines.values()].map((l) => {
-    const e = l.itemId ? finder.byId(l.itemId) : null;
-    const pr = priceFrom(e);
-    const live = !pr.copied && e?.item ? 'not copied' : null;
-    const ext = isNum(pr.unit) ? Math.round(pr.unit * l.qty * 100) / 100 : null;
-    return { ...l, unitPrice: pr.unit, ext, copied: pr.copied, live };
-  });
-  for (const m of panel.manualLines || []) {
-    const e = m.itemId ? finder.byId(m.itemId) : null;
-    const it = e ? (e.snap || e.item) : null;
-    const override = isNum(m.price) ? m.price : null;
-    const unitPrice = override ?? priceFrom(e).unit;
-    out.push({ key: `manual:${m.id}`, manualId: m.id, itemId: m.itemId || null, manufacturer: it?.manufacturer || '', partNumber: it?.partNumber || '', description: m.description || it?.description || '', unit: m.unit || it?.unit || 'each', qty: Number(m.qty) || 0, sources: [m.reason ? `manual: ${m.reason}` : 'manual'], unitPrice, ext: isNum(unitPrice) ? Math.round(unitPrice * (Number(m.qty) || 0) * 100) / 100 : null, copied: override !== null || !!e?.snap, manual: true, override: override !== null });
-    if (!m.reason) warnings.push(`Manual BOQ line "${m.description || it?.partNumber || ''}" has no reason`);
-  }
-  let total = 0, unpriced = 0, notCopied = 0;
-  for (const l of out) { if (isNum(l.ext)) total += l.ext; else unpriced++; if (l.itemId && !l.copied) notCopied++; }
-  if (unpriced) warnings.push(`${unpriced} BOQ line(s) have no price`);
-  if (notCopied) warnings.push(`${notCopied} BOQ line(s) use library items whose prices are not copied into the project yet (BOQ: Copy prices)`);
-  return { lines: out, total: Math.round(total * 100) / 100, unpriced, notCopied, currency: 'NGN', warnings };
+  return finish(panel.manualLines);
 }
 
 /** Item ids the BOQ uses that the project has not copied yet. */

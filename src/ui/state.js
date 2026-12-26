@@ -141,7 +141,7 @@ export async function listProjects() {
 
 /** Where a module picked before any project was open starts. */
 function moduleRoute(id) {
-  return id === 'panel' ? { screen: 'project', tab: 'panel', pstep: 'panels' } : id === 'loop' ? { screen: 'project', tab: 'loop', lstep: 'list' } : null;
+  return id === 'panel' ? { screen: 'project', tab: 'panel', pstep: 'panels' } : id === 'loop' ? { screen: 'project', tab: 'loop', lstep: 'list' } : id === 'sld' ? { screen: 'project', tab: 'sld', sstep: 'supply' } : null;
 }
 
 export async function openProject(id) {

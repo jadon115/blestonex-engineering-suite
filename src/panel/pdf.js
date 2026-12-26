@@ -69,7 +69,7 @@ export async function buildBoqPdf({ project, panel, boq, party, assets, docNumbe
     prims.push({ type: 'logo', x: F.x0 + 2, y: F.y0 + 2, w: 24, h: 18 });
     T(F.x0 + 30, F.y0 + 8, party?.name || '', 3.4, { bold: true, color: primary });
     T(F.x0 + 30, F.y0 + 12.5, [party?.regLine, party?.website].filter(Boolean).join('   '), 2.4, { color: '#666' });
-    T(F.x0 + 30, F.y0 + 19, `Bill of quantities: panel ${panel.tag}${panel.name ? ` ${panel.name}` : ''}`, 3.6, { bold: true });
+    T(F.x0 + 30, F.y0 + 19, `Bill of quantities: ${panel.type === 'board' ? 'board' : 'panel'} ${panel.tag}${panel.name ? ` ${panel.name}` : ''}`, 3.6, { bold: true });
     T(F.x1 - 2, F.y0 + 8, `${docNumber}-BOQ   Rev ${revision?.code || '-'}`, 2.6, { anchor: 'end', bold: true });
     T(F.x1 - 2, F.y0 + 12.5, `${formatDate(revision?.date || '')}   page ${pg + 1} / ${pages}`, 2.4, { anchor: 'end', color: '#666' });
     T(F.x1 - 2, F.y0 + 17, `Client: ${project.meta.client || ''}   Project: ${project.meta.name || ''}`, 2.2, { anchor: 'end', color: '#666', maxW: 140 });

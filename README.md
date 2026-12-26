@@ -43,6 +43,22 @@ installs as an app (PWA), keeps everything on the laptop (IndexedDB, `.bes` proj
 - Loop check values (0 to 100 %) with as-found and as-left columns; can be switched off per project.
 - Issue all loops, only new or changed ones, or a choice; every loop sheet carries its own revisions.
 
+## Module 5: SLD
+
+Single-line diagrams of the power supply, for low voltage (400/230 V, 50 Hz unless changed in the project).
+
+- Sources (transformer, utility supply, generator, solar inverter), changeover, boards, and one feeder list per board.
+  Type the list, paste it from Excel, or import CSV/.xlsx.
+- You choose breakers and cables. BES checks them and never changes an entry: load current, running load per phase,
+  Ib ≤ In ≤ Iz with derating, voltage drop added up from the source, overload of sources, breaking capacity, and two
+  supplies without a changeover. Click a number to see its working.
+- A failed check blocks the issue until the entry changes or the engineer types why it is accepted. The reason is printed.
+- Overall diagram, one diagram per board (long boards continue on more sheets), power cable schedule, load and supply
+  summary, and a priced BOQ per board. A3 by default, A4 as an option.
+
+Limits: cable ratings are not built in (without one, the cable is reported as "not checked"). The fault level is
+In ÷ uk at the transformer, not a short-circuit study. No grading, arc flash or motor-start voltage dip.
+
 ## Develop
 ```
 npm install
@@ -52,6 +68,7 @@ npm run build && npm run test:e2e   # end-to-end in Chrome against a sample draw
 npm run build && npm run test:e2e:library   # Library end-to-end in Chrome (made-up data only)
 npm run build && npm run test:e2e:panel     # Panel Designer, same
 npm run build && npm run test:e2e:loops     # Loops, same
+npm run build && npm run test:e2e:sld       # SLD, same
 ```
 The price formula is checked against an independent table made with Python's exact decimal maths
 (`tests/unit/price-table.py` writes `price-table.json`).

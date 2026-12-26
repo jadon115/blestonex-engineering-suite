@@ -36,6 +36,8 @@ export function parseAmount(v, decimal = '.') {
   if (!s) return NaN;
   s = s.replace(/[\s\u00a0\u202f]/g, '').replace(/^(NGN|USD|EUR|GBP|₦|\$|€|£)/i, '').replace(/(NGN|USD|EUR|GBP|₦|\$|€|£)$/i, '');
   if (decimal === ',') s = s.replace(/\./g, '').replace(',', '.');
+  // "7,5" and "0,855" are decimals; a comma before exactly three digits ("1,250") groups thousands
+  else if (/^[-+]?\d+,\d+$/.test(s) && !/^[-+]?[1-9]\d{0,2},\d{3}$/.test(s)) s = s.replace(',', '.');
   else s = s.replace(/,/g, '');
   if (!/^[-+]?(\d+\.?\d*|\.\d+)$/.test(s)) return NaN;
   return Number(s);
