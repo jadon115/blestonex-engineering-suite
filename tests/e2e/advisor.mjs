@@ -87,6 +87,8 @@ try {
   await m.getByLabel('Project number').fill('T-960');
   await m.getByLabel('Project name').fill('Test works');
   await m.getByRole('button', { name: 'Create' }).click();
+  await page.getByTestId('brief-text').waitFor();
+  await page.getByTestId('skip-brief').click();
   await page.getByTestId('advisor-step-questions').waitFor();
   ok(true, 'new project opens straight into the Advisor; an older library gets the starter rules');
 
@@ -257,10 +259,62 @@ try {
   await page.reload();
   await page.locator('.card.proj', { hasText: 'OLD-1' }).click();
   await page.locator('[data-module=advisor]').click();
-  await page.getByTestId('advisor-step-questions').waitFor();
+  await page.getByTestId('brief-text').waitFor();
   await sleep(600);
   const kept = await db(async (d, p) => { const q = await p(d.transaction('projects').objectStore('projects').get('prj_old')); return JSON.stringify([q.feeders, q.ioPoints]); });
   ok(kept === oldId, 'an older project opens and nothing in it changed');
+
+  // ---- the job in plain words ----
+  const box = page.getByTestId('brief-text'), found = page.getByTestId('brief-items').locator('tbody tr');
+  await page.locator('.brand').click();
+  await page.getByRole('button', { name: 'New project' }).click();
+  await m.getByLabel('Project number').fill('T-961');
+  await m.getByLabel('Project name').fill('Brief test');
+  await m.getByRole('button', { name: 'Create' }).click();
+  await page.locator('[data-module=advisor]').click();
+  await ctx.setOffline(true);
+  await page.getByTestId('brief-example').click();
+  ok(await found.count() === 3 && await found.nth(0).getByLabel('Quantity').inputValue() === '2' && await found.nth(0).getByLabel('Of which standby').inputValue() === '1' && await found.nth(0).getByLabel('Motor kW').inputValue() === '15' && await found.nth(0).getByLabel('Type').inputValue() === 'eq_blower_vfd', 'the example is read as 2 blowers with VFD, 15 kW, one standby, offline');
+  ok(/Where the panel stands|outdoor/i.test(await page.getByTestId('brief-answers').innerText()), 'the outdoor panel is found as an answer');
+  await page.screenshot({ path: `${OUT}/brief-example.png`, fullPage: true });
+  const TEXT = '2 blowers 15 kW with VFD, one duty one standby.\n3 boosters 5,5 kW star-delta, 1 pressure transmitter, 1 crane. Outdoor panel, 25% spare';
+  await box.fill(TEXT);
+  const unused = async () => page.getByTestId('brief-notes').innerText();
+  ok(/boosters/.test(await unused()) && /crane/.test(await unused()), 'words it does not know are listed');
+  ok(await page.getByTestId('brief-read').locator('p mark.w-unused', { hasText: 'boosters' }).count() === 1, 'and marked in the text');
+  ok(await page.evaluate(() => !document.querySelector('.brief-read p').innerText.includes('undefined')) && (await page.getByTestId('brief-read').locator('p').innerText()).trim() === TEXT, 'the marked text is the typed text, nothing missing');
+  await page.getByRole('button', { name: 'add it to your own words' }).click();
+  await page.getByTestId('words-help').waitFor();
+  await page.getByTestId('adv-new').click();
+  await setField(page.getByTestId('adv-editor').getByLabel('Word or phrase, singular'), 'booster');
+  await page.getByTestId('adv-editor').getByLabel('Means').selectOption('type:eq_pump');
+  await page.getByTestId('adv-list').getByText('Pump, fixed speed').waitFor();
+  await page.screenshot({ path: `${OUT}/own-words.png`, fullPage: true });
+  await page.locator('.brand').click();
+  await page.locator('.card.proj', { hasText: 'T-961' }).first().click();
+  await page.locator('[data-module=advisor]').click();
+  ok(await box.inputValue() === TEXT, 'the text is kept, also when the project is closed straight after a change');
+  ok(await found.count() === 4 && await found.nth(1).getByLabel('Quantity').inputValue() === '3' && await found.nth(1).getByLabel('Motor kW').inputValue() === '5.5', 'after adding "booster" to the own words, 3 pumps of 5.5 kW are found');
+  ok(/wrote star-delta, but your rules give DOL at 5.5 kW/.test(await found.nth(1).innerText()), 'a starter that differs from the rules is pointed out');
+  ok(!/boosters/.test(await unused()) && /crane/.test(await unused()), 'only the crane is left as not used');
+  await setField(found.nth(1).getByLabel('Quantity'), 2);
+  await found.nth(2).locator('input[type=checkbox]').uncheck();
+  await page.screenshot({ path: `${OUT}/brief.png`, fullPage: true });
+  await page.getByTestId('brief-add').click();
+  await page.getByTestId('eq-table').waitFor();
+  const tags = async () => page.getByTestId('eq-table').locator('tr[data-tag]').evaluateAll((l) => l.map((x) => x.dataset.tag).sort().join());
+  ok(await tags() === '+CP1,-M1,-M2,-M3,-M4', `only what was ticked is added, with the corrected quantity (${await tags()})`);
+  await step('questions');
+  ok(await page.getByTestId('q-location').locator('select').inputValue() === 'outdoor', 'the answer is filled in under Questions');
+  await step('brief');
+  await page.getByRole('button', { name: 'Add again…' }).click();
+  await page.locator('.modal').getByRole('button', { name: 'Cancel' }).click();
+  await step('equipment');
+  ok(await tags() === '+CP1,-M1,-M2,-M3,-M4', 'the same text is not added twice without asking');
+  await page.keyboard.press('Control+z');
+  await sleep(200);
+  ok(await tags() === '+CP1', 'one Ctrl+Z takes the whole addition back');
+  await ctx.setOffline(false);
 
   // ---- phone screens ----
   await page.locator('.brand').click();
@@ -268,8 +322,9 @@ try {
   await page.locator('[data-module=advisor]').click();
   for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 844 });
-    for (const s of ['questions', 'equipment', 'recommend', 'estimate', 'send']) {
+    for (const s of ['brief', 'questions', 'equipment', 'recommend', 'estimate', 'send']) {
       await step(s); await sleep(150);
+      if (s === 'brief') { await box.fill('2 blowers 15 kW with VFD, one duty one standby, DO control, outdoor panel, 1 crane'); await sleep(100); }
       if (s === 'recommend') await page.getByTestId('why').first().click();
       const w = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       ok(w <= 1, `phone ${width}px: ${s} fits the screen width (overflow ${w}px)`);

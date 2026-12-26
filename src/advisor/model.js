@@ -80,6 +80,8 @@ export function recordProblems(r) {
     if (!Array.isArray(r.cpus) || !r.cpus.length) out.push('It has no controller');
     else for (const c of r.cpus) { if (!String(c?.partNumber || '').trim()) out.push('A controller has no part number'); if (c?.max !== null && c?.max !== undefined && !(isNum(c.max) && c.max >= 0)) out.push(`${c.partNumber}: the module limit is not a number`); }
     if (!Array.isArray(r.extras)) out.push('Its extra parts are damaged');
+  } else if (r.kind === 'word') {
+    if (!/^(?:type|answer|speed):.+|^skip$/.test(r.means || '')) out.push('Choose what the word means');
   } else out.push('Unknown kind of record');
   return [...new Set(out)];
 }
@@ -95,7 +97,7 @@ export function starterChanges(lib, defaults) {
 }
 
 const plainRule = ({ builtin, edited, ...r }) => r;
-export const copyRules = (lib) => [...lib.advisor.values()].filter((r) => r.enabled && !recordProblems(r).length).map((r) => plainRule(structuredClone(r)));
+export const copyRules = (lib) => [...lib.advisor.values()].filter((r) => r.kind !== 'word' && r.enabled && !recordProblems(r).length).map((r) => plainRule(structuredClone(r)));
 
 /** Differences between the project's copy of the rules and the library: {added, changed, removed} names. */
 export function rulesDiff(project, lib) {
@@ -110,7 +112,7 @@ export function rulesDiff(project, lib) {
 }
 
 export function createAdvisor(lib) {
-  const a = { answers: {}, equipment: [], choices: {}, conflicts: {}, manualLines: [], rules: copyRules(lib), parts: [], docNumber: '', issues: [] };
+  const a = { answers: {}, equipment: [], choices: {}, conflicts: {}, manualLines: [], brief: { text: '', added: '' }, rules: copyRules(lib), parts: [], docNumber: '', issues: [] };
   const panel = a.rules.find((r) => r.id === 'eq_panel');
   if (panel) a.equipment.push(newEquipment(a, panel));
   return a;
