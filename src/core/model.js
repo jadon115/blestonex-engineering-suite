@@ -2,7 +2,7 @@
 // Pure functions only (no DOM), so everything here is unit-tested in Node.
 
 export const SCHEMA = 'bes.project';
-export const SCHEMA_VERSION = 5; // 2: library snapshot (catalogue), parts list (boqLines), symbol standard; 3: Panel Designer (typicals snapshot, sheet size); 4: Loops (junction boxes, loop details); 5: SLD (sources, boards, feeders)
+export const SCHEMA_VERSION = 6; // 2: library snapshot (catalogue), parts list (boqLines), symbol standard; 3: Panel Designer (typicals snapshot, sheet size); 4: Loops (junction boxes, loop details); 5: SLD (sources, boards, feeders); 6: Project Advisor
 
 export function newId(prefix = 'id') {
   const rnd = globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -63,6 +63,7 @@ export function createProject({ number = '', name = '', client = '', site = '' }
     // Engineering model collections (used by later modules; validated now so the schema is fixed).
     locations: [], assemblies: [], devices: [], ioPoints: [], terminals: [], wires: [], cables: [], feeders: [],
     sld: null, // SLD settings and sources, made on first use (src/sld/model.js)
+    advisor: null, // Project Advisor: answers, equipment, choices, rules, made on first use (src/advisor/model.js)
   };
 }
 
@@ -212,6 +213,9 @@ export function validateProject(p) {
       if (!isNum(l.qty) || l.qty < 0) err(`boqLines[${i}]`, 'Parts list quantity must be a number of 0 or more');
     });
   }
+  if (p.advisor) for (const k of ['equipment', 'rules', 'manualLines', 'parts', 'issues']) {
+    if (!Array.isArray(p.advisor[k])) err(`advisor.${k}`, `Project Advisor: missing list "${k}"`);
+  }
   if (!p.meta?.number) warn('meta.number', 'Project number is empty');
   return out;
 }
@@ -239,7 +243,12 @@ export function migrateProject(p) {
     // v5: SLD. Boards live in assemblies (type 'board'), ways in feeders, sources in sld. Nothing existing changes meaning.
     q.schemaVersion = 5;
   }
+  if (q.schemaVersion === 5) {
+    // v6: Project Advisor in advisor. Nothing existing changes meaning.
+    q.schemaVersion = 6;
+  }
   if (q.sld === undefined) q.sld = null;
+  if (q.advisor === undefined) q.advisor = null;
   for (const k of ['locations', 'assemblies', 'devices', 'ioPoints', 'terminals', 'wires', 'cables', 'feeders']) {
     if (!Array.isArray(q[k])) q[k] = [];
   }

@@ -5,8 +5,8 @@
 import { computePrice, staleReasons, isNum, BASE_CURRENCY } from './pricing.js';
 
 export const LIB_SCHEMA = 'bes.library';
-export const LIB_VERSION = 1;
-export const COLLECTIONS = ['items', 'rates', 'categories', 'parties', 'symbols', 'typicals', 'meta'];
+export const LIB_VERSION = 2; // 2: Project Advisor rules. An older BES would drop them, so it must refuse the file
+export const COLLECTIONS = ['items', 'rates', 'categories', 'parties', 'symbols', 'typicals', 'advisor', 'meta'];
 
 export function newLibId(prefix) {
   const rnd = globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;

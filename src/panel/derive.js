@@ -251,8 +251,11 @@ function priceFrom(entry) {
   return { unit: isNum(sell) ? sell : null, copied: !!entry?.snap };
 }
 
-/** Collects BOQ lines and prices them. Prices only from the project's copies. finish(manualLines) returns the BOQ. */
-export function boqBook(finder) {
+/**
+ * Collects BOQ lines and prices them. finish(manualLines) returns the BOQ. Prices come only from the project's copies,
+ * unless livePrice(item) is given: the Advisor's estimate shows today's Library price until it is copied.
+ */
+export function boqBook(finder, livePrice = null) {
   const lines = new Map(); // key -> line
   const warnings = [];
   const add = (key, base, qty, source) => {
@@ -277,6 +280,7 @@ export function boqBook(finder) {
     const out = [...lines.values()].map((l) => {
       const e = l.itemId ? finder.byId(l.itemId) : null;
       const pr = priceFrom(e);
+      if (!pr.copied && livePrice && e?.item) pr.unit = livePrice(e.item);
       const live = !pr.copied && e?.item ? 'not copied' : null;
       const ext = isNum(pr.unit) ? Math.round(pr.unit * l.qty * 100) / 100 : null;
       return { ...l, unitPrice: pr.unit, ext, copied: pr.copied, live };
@@ -285,7 +289,7 @@ export function boqBook(finder) {
       const e = m.itemId ? finder.byId(m.itemId) : null;
       const it = e ? (e.snap || e.item) : null;
       const override = isNum(m.price) ? m.price : null;
-      const unitPrice = override ?? priceFrom(e).unit;
+      const unitPrice = override ?? priceFrom(e).unit ?? (livePrice && e?.item && !e.snap ? livePrice(e.item) : null);
       out.push({ key: `manual:${m.id}`, manualId: m.id, itemId: m.itemId || null, manufacturer: it?.manufacturer || '', partNumber: it?.partNumber || '', description: m.description || it?.description || '', unit: m.unit || it?.unit || 'each', qty: Number(m.qty) || 0, sources: [m.reason ? `manual: ${m.reason}` : 'manual'], unitPrice, ext: isNum(unitPrice) ? Math.round(unitPrice * (Number(m.qty) || 0) * 100) / 100 : null, copied: override !== null || !!e?.snap, manual: true, override: override !== null });
       if (!m.reason) warnings.push(`Manual BOQ line "${m.description || it?.partNumber || ''}" has no reason`);
     }

@@ -98,15 +98,19 @@ export function BoqStep() {
   return <BoqView project={project} assembly={panel} lib={lib} boq={d.boq} docNo={docNo} lastIssue={panel.issues?.at(-1)} hint="Lines come from what is placed: typical parts, the terminal block chosen for the panel (with its accessories), receivers, the enclosure and cables by length. Prices are the project's own copies, so a later library change never moves an issued BOQ. The BOQ is a separate PDF: drawings never show prices." />;
 }
 
-/** Priced BOQ of a panel or board, with its manual lines and exports. */
-export function BoqView({ project, assembly, lib, boq, docNo, lastIssue, hint }) {
+/**
+ * Priced BOQ of a panel or board, with its manual lines and exports. The Advisor shows its estimate here too:
+ * edit(fn) changes the owner of the manual lines, onCopy copies prices its own way, pdfButton false = it has its own PDF.
+ */
+export function BoqView({ project, assembly, lib, boq, docNo, lastIssue, hint, edit = (fn) => updatePanel(assembly.id, fn), onCopy, pdfButton = true }) {
   const toCopy = itemsToCopy(boq);
   const copy = () => {
-    commit((p) => { for (const id of toCopy) { const it = lib?.items.get(id); if (it && !p.catalogue.some((c) => c.id === id)) p.catalogue.push(snapshotItem(it, lib)); } });
+    if (onCopy) onCopy(toCopy);
+    else commit((p) => { for (const id of toCopy) { const it = lib?.items.get(id); if (it && !p.catalogue.some((c) => c.id === id)) p.catalogue.push(snapshotItem(it, lib)); } });
     toast(`Copied ${toCopy.length} price(s) into the project`, 'ok');
   };
-  const setM = (id, fn) => updatePanel(assembly.id, (pn) => { const m = (pn.manualLines || []).find((x) => x.id === id); if (m) fn(m); });
-  const addManual = () => updatePanel(assembly.id, (pn) => { pn.manualLines = [...(pn.manualLines || []), { id: newId('ml'), itemId: '', description: '', qty: 1, unit: 'each', price: null, reason: '' }]; });
+  const setM = (id, fn) => edit((pn) => { const m = (pn.manualLines || []).find((x) => x.id === id); if (m) fn(m); });
+  const addManual = () => edit((pn) => { pn.manualLines = [...(pn.manualLines || []), { id: newId('ml'), itemId: '', description: '', qty: 1, unit: 'each', price: null, reason: '' }]; });
   const csv = () => {
     const rows = [['#', 'Part', 'Description', 'Qty', 'Unit', 'Unit price NGN', 'Amount NGN', 'Used by'], ...boq.lines.map((l, i) => [i + 1, [l.manufacturer, l.partNumber].filter(Boolean).join(' '), l.description, l.qty, l.unit, isNum(l.unitPrice) ? l.unitPrice : '', isNum(l.ext) ? l.ext : '', l.sources.join(', ')]), ['', '', 'TOTAL', '', '', '', boq.total, boq.unpriced ? `${boq.unpriced} line(s) without price not included` : '']];
     downloadBytes(new TextEncoder().encode(toCSV(rows)), `${docNo}_BOQ.csv`, 'text/csv');
@@ -124,7 +128,7 @@ export function BoqView({ project, assembly, lib, boq, docNo, lastIssue, hint })
         {toCopy.length > 0 && <button onClick={copy} data-testid="boq-copy">Copy {toCopy.length} price(s) into the project</button>}
         <button onClick={() => navigate({ tab: 'project' })} title="Project tab: check the library for newer prices">Newer library prices?</button>
         <button onClick={csv} data-testid="boq-csv">Export CSV</button>
-        <button class="primary" onClick={pdf} data-testid="boq-pdf">Export PDF</button>
+        {pdfButton && <button class="primary" onClick={pdf} data-testid="boq-pdf">Export PDF</button>}
       </div>
       <p class="hint">{hint}</p>
       {boq.warnings.length > 0 && <div class="warnbox small"><ul>{boq.warnings.map((w) => <li>{w}</li>)}</ul></div>}
@@ -153,7 +157,7 @@ export function BoqView({ project, assembly, lib, boq, docNo, lastIssue, hint })
               <td><TextInput class="narrow" value={m.unit} onCommit={(v) => setM(m.id, (x) => { x.unit = v; })} aria-label="Unit" /></td>
               <td><NumInput value={m.price} onCommit={(v) => setM(m.id, (x) => { x.price = v; })} aria-label="Price" /></td>
               <td><TextInput value={m.reason} onCommit={(v) => setM(m.id, (x) => { x.reason = v; })} aria-label="Reason" /></td>
-              <td><button class="icon small" onClick={() => updatePanel(assembly.id, (pn) => { pn.manualLines = pn.manualLines.filter((x) => x.id !== m.id); })} title="Remove">×</button></td>
+              <td><button class="icon small" onClick={() => edit((pn) => { pn.manualLines = pn.manualLines.filter((x) => x.id !== m.id); })} title="Remove">×</button></td>
             </tr>))}</tbody></table>
       </div>
     </>

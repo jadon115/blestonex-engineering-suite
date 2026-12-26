@@ -234,7 +234,7 @@ describe('BOQ and project file', () => {
   it('a version 4 project opens unchanged apart from the empty SLD', () => {
     const old = createProject({ number: 'OLD' }); old.schemaVersion = 4; delete old.sld;
     const copy = structuredClone(old), q = migrateProject(old);
-    expect(q).toEqual({ ...copy, schemaVersion: 5, sld: null });
+    expect(q).toEqual({ ...copy, schemaVersion: 6, sld: null, advisor: null });
   });
   it('a plant with an unfinished way still makes a valid project file', () => {
     const x = plant(); x.p.feeders.push(newFeeder(x.p, x.mcc.id), newFeeder(x.p, x.mcc.id));

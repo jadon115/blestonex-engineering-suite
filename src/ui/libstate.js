@@ -4,6 +4,8 @@ import { idb } from '../storage/idb.js';
 import { LibraryStore, emptyLibrary, DEFAULT_CATEGORIES, DEFAULT_SETTINGS, COLLECTIONS } from '../library/model.js';
 import { seedItems } from '../library/seed.js';
 import { BUILTIN_TYPICALS } from '../library/typicals.js';
+import { DEFAULT_ADVISOR } from '../advisor/defaults.js';
+import { starterChanges } from '../advisor/model.js';
 import { BLESTONEX_PARTY } from '../core/model.js';
 
 const listeners = new Set();
@@ -74,6 +76,7 @@ async function firstRun(st) {
     const have = lib.typicals.get(t.id);
     if (!have || (have.builtin && (have.version || 1) < t.version)) changes.push({ coll: 'typicals', id: t.id, value: structuredClone(t) });
   }
+  changes.push(...starterChanges(lib, DEFAULT_ADVISOR));
   if (!lib.parties.size) {
     // Profiles kept by Redline MVP 1 (in the old 'library' store) move here unchanged.
     const old = await idb.get('library', 'parties').catch(() => null);
