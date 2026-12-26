@@ -229,3 +229,15 @@ table.boq tfoot td { border-top: 2px solid var(--ink); padding-top: 6px; }
 .tag.loop-ready { background: #dff3e4; color: #0b5a2a; }
 .tag.loop-problems { background: #fde2e0; color: #9b1c13; }
 .loop-choice { margin: 8px 0; gap: 6px 16px; }
+
+/* SLD */
+.worknum { border: none; background: none; padding: 0 2px; font: inherit; color: var(--green); text-decoration: underline dotted; cursor: pointer; white-space: nowrap; }
+.worknum.bad { color: #b00020; font-weight: 700; }
+.work { margin: 0; padding-left: 18px; font-variant-numeric: tabular-nums; } .work li { margin: 6px 0; }
+.way-table select { min-width: 96px; } .way-table input.wide { min-width: 150px; } .way-table input.cablesize { min-width: 84px; }
+.way-table input.narrow { width: 58px; }
+td.checks { min-width: 200px; } .way-table td.checks { min-width: 260px; } td.checks .field { margin: 4px 0; }
+.way-details { background: var(--bg); border-radius: 8px; padding: 8px 10px; max-width: min(1200px, calc(100vw - 60px)); position: sticky; left: 0; }
+.rowtable .way-details .narrow { width: 100%; }
+.way-table thead th { z-index: 3; } .way-table tr:not(.details) > :first-child { position: sticky; left: 0; background: var(--bg); z-index: 2; min-width: 84px; } .way-table thead tr:not(.details) > th:first-child { z-index: 4; background: #fff; }
+.way-table .tag { margin-left: 0; }

@@ -2,7 +2,7 @@
 // Pure functions only (no DOM), so everything here is unit-tested in Node.
 
 export const SCHEMA = 'bes.project';
-export const SCHEMA_VERSION = 4; // 2: library snapshot (catalogue), parts list (boqLines), symbol standard; 3: Panel Designer (typicals snapshot, sheet size); 4: Loops (junction boxes, loop details)
+export const SCHEMA_VERSION = 5; // 2: library snapshot (catalogue), parts list (boqLines), symbol standard; 3: Panel Designer (typicals snapshot, sheet size); 4: Loops (junction boxes, loop details); 5: SLD (sources, boards, feeders)
 
 export function newId(prefix = 'id') {
   const rnd = globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -62,6 +62,7 @@ export function createProject({ number = '', name = '', client = '', site = '' }
     revisions: [],
     // Engineering model collections (used by later modules; validated now so the schema is fixed).
     locations: [], assemblies: [], devices: [], ioPoints: [], terminals: [], wires: [], cables: [], feeders: [],
+    sld: null, // SLD settings and sources, made on first use (src/sld/model.js)
   };
 }
 
@@ -186,15 +187,16 @@ export function validateProject(p) {
   });
   // Engineering collections: tags unique per collection when present (cables, devices and junction boxes per panel, as
   // their full designation is +PANEL-W1).
+  // Ways of a board may still be untagged or repeated while they are typed: the SLD checks say so.
   for (const coll of ['devices', 'cables', 'ioPoints', 'assemblies', 'feeders']) {
     const arr = p[coll];
     if (arr === undefined) continue;
     if (!Array.isArray(arr)) { err(coll, `"${coll}" must be a list`); continue; }
     const tags = new Map();
     arr.forEach((e, i) => {
-      if (!isStr(e.tag) || !e.tag.trim()) { if (coll !== 'ioPoints') err(`${coll}[${i}]`, 'Missing tag'); return; }
-      const key = coll === 'cables' || coll === 'devices' || e.type === 'jb' ? `${e.assemblyId || ''}|${e.tag}` : e.tag;
-      if (tags.has(key)) { if (coll === 'ioPoints') warn(`${coll}[${i}]`, `Duplicate tag ${e.tag}`); else err(`${coll}[${i}]`, `Duplicate tag ${e.tag}`); }
+      if (!isStr(e.tag) || !e.tag.trim()) { if (coll !== 'ioPoints' && coll !== 'feeders') err(`${coll}[${i}]`, 'Missing tag'); return; }
+      const key = coll === 'cables' || coll === 'devices' || e.type === 'jb' ? `${e.assemblyId || ''}|${e.tag}` : coll === 'feeders' ? `${e.boardId || ''}|${e.tag}` : e.tag;
+      if (tags.has(key)) { if (coll === 'ioPoints' || coll === 'feeders') warn(`${coll}[${i}]`, `Duplicate tag ${e.tag}`); else err(`${coll}[${i}]`, `Duplicate tag ${e.tag}`); }
       tags.set(key, i);
     });
   }
@@ -233,6 +235,11 @@ export function migrateProject(p) {
     // v4: Loops. Junction boxes live in assemblies (type 'jb'); I/O rows may carry jbId and detail. Nothing existing changes meaning.
     q.schemaVersion = 4;
   }
+  if (q.schemaVersion === 4) {
+    // v5: SLD. Boards live in assemblies (type 'board'), ways in feeders, sources in sld. Nothing existing changes meaning.
+    q.schemaVersion = 5;
+  }
+  if (q.sld === undefined) q.sld = null;
   for (const k of ['locations', 'assemblies', 'devices', 'ioPoints', 'terminals', 'wires', 'cables', 'feeders']) {
     if (!Array.isArray(q[k])) q[k] = [];
   }

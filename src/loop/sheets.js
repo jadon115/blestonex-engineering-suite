@@ -1,9 +1,8 @@
 // Loop drawing set: index, one sheet per loop (field, junction box, panel, PLC from left to right), junction
 // box terminal plans and the field cable schedule. Same millimetre primitives, title block and PDF writer as
 // Panel Designer. A loop sheet is laid out on A4; on A3 the same layout is enlarged.
-import { frameOf, frameAndTitle, tablePage, rowsPerTablePage, chunk, symbol, line, rect, text, ring } from '../panel/sheets.js';
+import { frameOf, frameAndTitle, tablePage, rowsPerTablePage, chunk, symbol, line, rect, text, ring, fitToFrame } from '../panel/sheets.js';
 import { circlePath } from '../core/geometry.js';
-import { transformPath } from '../core/symbols.js';
 import { isNum } from '../panel/model.js';
 import { loopDocNumber } from './derive.js';
 
@@ -142,17 +141,6 @@ export function loopBody(f, { std = 'iec', primary = '#006633' } = {}) {
   return o;
 }
 
-/** Enlarge primitives from the A4 drawing area to a bigger frame. */
-function enlarge(prims, F) {
-  const A = frameOf('A4');
-  if (F.size === 'A4') return prims;
-  const k = Math.min((F.x1 - F.x0) / (A.x1 - A.x0), (F.bottom - F.top) / (A.bottom - A.top));
-  const at = { x: F.x0 - A.x0 * k, y: F.top - A.top * k };
-  return prims.map((p) => (p.type === 'text'
-    ? { ...p, x: p.x * k + at.x, y: p.y * k + at.y, size: p.size * k, ...(p.maxW ? { maxW: p.maxW * k } : {}) }
-    : { ...p, d: transformPath(p.d, at, k, 0), width: (p.width || 0) * k, ...(p.dash ? { dash: p.dash.map((q) => q * k) } : {}) }));
-}
-
 /**
  * The loop drawing set of a panel.
  * loops: deriveLoops() result. opts: {size, std, party, pending: {code,date,by,description} | null, rowIds: Set | null}
@@ -187,7 +175,7 @@ export function buildLoopSheets(project, d, loops, opts = {}) {
     { label: 'Sheet', w: 7 }, { label: 'Loop', w: 14 }, { label: 'Service', w: 34 }, { label: 'Range', w: 18 }, { label: 'Junction box', w: 11 }, { label: 'Revision', w: 12 }, { label: 'Date', w: 11 }, { label: 'In this set', w: 9 },
   ], rows, { subtitle: ctx.panelTitle }), setRevs));
 
-  for (const l of chosen) add('loop', `L${l.no}`, `Loop diagram ${l.row.tag}`, enlarge(loopBody(l.facts, { std: opts.std, primary }), F), revsOf(l.row.id), { rowId: l.row.id, heading: l.row.description || l.row.tag });
+  for (const l of chosen) add('loop', `L${l.no}`, `Loop diagram ${l.row.tag}`, fitToFrame(loopBody(l.facts, { std: opts.std, primary }), 'A4', F), revsOf(l.row.id), { rowId: l.row.id, heading: l.row.description || l.row.tag });
 
   let nj = 0;
   for (const b of d.boxes) {

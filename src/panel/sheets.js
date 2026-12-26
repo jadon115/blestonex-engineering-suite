@@ -49,6 +49,21 @@ export function frameOf(size = 'A4') {
   return { size, W, H, x0, x1, y0, y1, top: y0 + GRID_H, bottom: y1 - TB_H, colW: (x1 - x0) / 10 };
 }
 
+/** Move and scale primitives. */
+export function scalePrims(prims, k, at) {
+  return prims.map((p) => (p.type === 'text'
+    ? { ...p, x: p.x * k + at.x, y: p.y * k + at.y, size: p.size * k, ...(p.maxW ? { maxW: p.maxW * k } : {}) }
+    : { ...p, d: transformPath(p.d, at, k, 0), width: (p.width || 0) * k, ...(p.dash ? { dash: p.dash.map((q) => q * k) } : {}) }));
+}
+
+/** A drawing laid out for one sheet size, scaled to fill the drawing area of another frame. */
+export function fitToFrame(prims, from, F) {
+  if (F.size === from) return prims;
+  const A = frameOf(from);
+  const k = Math.min((F.x1 - F.x0) / (A.x1 - A.x0), (F.bottom - F.top) / (A.bottom - A.top));
+  return scalePrims(prims, k, { x: F.x0 - A.x0 * k, y: F.top - A.top * k });
+}
+
 /** Grid column (0-9) of an x position. */
 export const gridCol = (F, x) => Math.max(0, Math.min(9, Math.floor((x - F.x0) / F.colW)));
 

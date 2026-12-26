@@ -1,7 +1,7 @@
 // Small shared pieces for the Library screens.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { symbolBBox } from '../../library/symbols.js';
-import { isNum, formatNGN } from '../../library/pricing.js';
+import { isNum, formatNGN, parseAmount } from '../../library/pricing.js';
 
 /** A symbol drawn as SVG, fitted in a box. showConns: red dots on connection points. */
 export function SymbolIcon({ sym, size = 56, showConns = false, onClickPoint, highlight }) {
@@ -36,9 +36,9 @@ export function NumInput({ value, onCommit, step = 'any', placeholder, min, disa
   const [v, setV] = useState(isNum(value) ? String(value) : '');
   useEffect(() => setV(isNum(value) ? String(value) : ''), [value]);
   const commit = () => {
-    const t = v.trim().replace(/,/g, '');
+    const t = v.trim();
     if (t === '') { if (value !== null && value !== undefined) onCommit(null); return; }
-    const n = Number(t);
+    const n = parseAmount(t); // also reads a decimal comma: 7,5
     if (!Number.isFinite(n)) { setV(isNum(value) ? String(value) : ''); return; }
     if (n !== value) onCommit(n);
   };

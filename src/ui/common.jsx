@@ -91,8 +91,9 @@ export function Field({ label, children, hint }) {
   return <label class="field"><span>{label}</span>{children}{hint && <small class="hint">{hint}</small>}</label>;
 }
 
+/** Text input that commits on blur/Enter. An onCommit that returns false refuses the text and puts the old one back. */
 export function TextInput({ value, onCommit, placeholder, ...rest }) {
   const [v, setV] = useState(value ?? '');
   useEffect(() => setV(value ?? ''), [value]);
-  return <input value={v} placeholder={placeholder} onInput={(e) => setV(e.currentTarget.value)} onBlur={() => { if (v !== (value ?? '')) onCommit(v); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} {...rest} />;
+  return <input value={v} placeholder={placeholder} onInput={(e) => setV(e.currentTarget.value)} onBlur={() => { if (v !== (value ?? '') && onCommit(v) === false) setV(value ?? ''); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} {...rest} />;
 }
