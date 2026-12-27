@@ -2,7 +2,7 @@
 // Everything is edited in forms. A project keeps its own copy, so a change here never moves an old estimate.
 import { useMemo, useState } from 'preact/hooks';
 import { libCommit } from '../libstate.js';
-import { toast } from '../state.js';
+import { useApp, navigate, toast } from '../state.js';
 import { TextInput, confirmBox } from '../common.jsx';
 import { NumInput, Problems } from './bits.jsx';
 import { SignalRows } from '../advisor/Equipment.jsx';
@@ -10,23 +10,27 @@ import { newLibId } from '../../library/model.js';
 import { DEFAULT_ADVISOR } from '../../advisor/defaults.js';
 import { recordProblems, FIELDS, OPS, MATCH_OPS, PER, CATEGORIES, QUESTIONS, newEquipment, createAdvisor } from '../../advisor/model.js';
 import { deriveAdvisor } from '../../advisor/derive.js';
+import { wordTargets } from '../../advisor/brief.js';
 import { STARTERS } from '../../sld/model.js';
 
-const KINDS = [{ id: 'rule', name: 'Rules' }, { id: 'type', name: 'Equipment types' }, { id: 'platform', name: 'Control platforms' }];
+const KINDS = [{ id: 'rule', name: 'Rules' }, { id: 'type', name: 'Equipment types' }, { id: 'platform', name: 'Control platforms' }, { id: 'word', name: 'Own words' }];
 const BLANK = {
   rule: () => ({ name: 'New rule', role: '', order: 500, when: [{ field: 'category', op: '=', value: 'motor' }], suggest: [], why: '', starter: '', advice: '', source: '' }),
   type: () => ({ name: 'New equipment', category: 'instrument', prefix: 'XT-', start: 101, signals: [], speed: '', phases: 3, spec: '', why: '', measure: '' }),
   platform: () => ({ name: 'New platform', order: 500, series: '', cpus: [], extras: [], note: '' }),
+  word: () => ({ name: 'new word', means: '' }),
 };
 const DEFAULTS = new Map(DEFAULT_ADVISOR.map((r) => [r.id, r]));
 
 export function AdvisorRules({ store }) {
   const lib = store.lib;
-  const [kind, setKind] = useState('rule');
+  const route = useApp((s) => s.route);
+  const [kind, setKind] = useState(route.advKind || 'rule');
   const [selId, setSelId] = useState(null);
   const all = [...lib.advisor.values()];
   const list = all.filter((r) => r.kind === kind).sort((a, b) => (kind === 'type' ? CATEGORIES.findIndex((c) => c.id === a.category) - CATEGORIES.findIndex((c) => c.id === b.category) : (a.order ?? 999) - (b.order ?? 999)) || a.name.localeCompare(b.name));
   const sel = list.find((r) => r.id === selId) || null;
+  const targets = wordTargets(all.filter((r) => r.kind === 'type' && r.enabled));
   const rules = all.filter((r) => r.kind === 'rule' && r.enabled), left = rules.filter((r) => r.status !== 'reviewed').length;
   const put = (label, rec) => libCommit(label, [{ coll: 'advisor', id: rec.id, value: rec }]);
   const add = (from) => {
@@ -39,10 +43,11 @@ export function AdvisorRules({ store }) {
       <section class="lib-list">
         <div class="row"><h3 class="grow">Project Advisor</h3><button class="primary" onClick={() => add()} data-testid="adv-new">New</button></div>
         <p class="small muted">What the Advisor knows. The starter rules are common practice, not a standard. Read each one, change it to how you work, and tick it as reviewed.{left > 0 && <b data-testid="adv-left"> {left} of {rules.length} rules are not reviewed yet.</b>}</p>
-        <div class="seg">{KINDS.map((k) => <button class={kind === k.id ? 'on' : ''} onClick={() => { setKind(k.id); setSelId(null); }} data-kind={k.id}>{k.name}</button>)}</div>
+        <div class="seg">{KINDS.map((k) => <button class={kind === k.id ? 'on' : ''} onClick={() => { setKind(k.id); setSelId(null); navigate({ advKind: k.id }); }} data-kind={k.id}>{k.name}</button>)}</div>
+        {kind === 'word' && <p class="small muted" data-testid="words-help">Your own names and abbreviations for the Brief, such as "booster" for a pump. The names of your own equipment types are known already.</p>}
         <ul class="plainlist adv-list" data-testid="adv-list">
           {list.map((r) => <li><button class={`listbtn ${r.id === selId ? 'on' : ''}`} onClick={() => setSelId(r.id)} data-id={r.id}><b>{r.name}</b>
-            <small class="muted">{r.kind === 'rule' ? `decides: ${r.role}` : r.kind === 'type' ? CATEGORIES.find((c) => c.id === r.category)?.name : `modules: ${r.series}`}{!r.enabled && <span class="tag unchanged">off</span>}{r.status === 'reviewed' && <span class="tag loop-ready">reviewed</span>}{recordProblems(r).length > 0 && <span class="tag loop-problems">not used: has a problem</span>}</small></button></li>)}
+            <small class="muted">{r.kind === 'rule' ? `decides: ${r.role}` : r.kind === 'type' ? CATEGORIES.find((c) => c.id === r.category)?.name : r.kind === 'word' ? `means: ${targets.find((t) => t.id === r.means)?.name || '?'}` : `modules: ${r.series}`}{!r.enabled && <span class="tag unchanged">off</span>}{r.status === 'reviewed' && <span class="tag loop-ready">reviewed</span>}{recordProblems(r).length > 0 && <span class="tag loop-problems">not used: has a problem</span>}</small></button></li>)}
         </ul>
       </section>
       <section class="lib-editor">
@@ -53,8 +58,10 @@ export function AdvisorRules({ store }) {
 }
 
 function Editor({ rec, lib, version, put, onCopy, onGone }) {
-  const set = (k, v) => put(`Advisor: ${rec.name}`, { ...structuredClone(rec), [k]: v, edited: true });
-  const flag = (k, v) => put(`Advisor: ${rec.name}`, { ...structuredClone(rec), [k]: v });
+  // the record as it is now: two quick changes can come before the screen is drawn again
+  const now = () => structuredClone(lib.advisor.get(rec.id) || rec);
+  const set = (k, v) => put(`Advisor: ${rec.name}`, { ...now(), [k]: v, edited: true });
+  const flag = (k, v) => put(`Advisor: ${rec.name}`, { ...now(), [k]: v });
   const original = DEFAULTS.get(rec.id);
   const T = (label, k, rest = {}) => <label class={`field ${rest.wide ? 'span2' : ''}`}><span>{label}</span><TextInput value={rec[k]} onCommit={(v) => set(k, v)} aria-label={label} {...rest} wide={undefined} /></label>;
   const N = (label, k) => <label class="field"><span>{label}</span><NumInput value={rec[k]} onCommit={(v) => set(k, v)} aria-label={label} /></label>;
@@ -70,7 +77,7 @@ function Editor({ rec, lib, version, put, onCopy, onGone }) {
     <div data-testid="adv-editor">
       <div class="row wrap"><h3 class="grow">{rec.name}</h3>
         <label class="row small"><input type="checkbox" checked={rec.enabled} onChange={(e) => flag('enabled', e.currentTarget.checked)} data-testid="adv-enabled" /> In use</label>
-        <label class="row small"><input type="checkbox" checked={rec.status === 'reviewed'} onChange={(e) => flag('status', e.currentTarget.checked ? 'reviewed' : 'starter')} data-testid="adv-reviewed" /> I have reviewed this</label>
+        {rec.kind !== 'word' && <label class="row small"><input type="checkbox" checked={rec.status === 'reviewed'} onChange={(e) => flag('status', e.currentTarget.checked ? 'reviewed' : 'starter')} data-testid="adv-reviewed" /> I have reviewed this</label>}
         <button class="small" onClick={onCopy}>Copy</button>
         {original ? rec.edited && <button class="small" onClick={restore} data-testid="adv-restore">Back to starter version</button> : <button class="small danger ghost" onClick={del}>Delete</button>}
       </div>
@@ -78,6 +85,7 @@ function Editor({ rec, lib, version, put, onCopy, onGone }) {
       {rec.kind === 'rule' && <RuleForm rec={rec} lib={lib} set={set} T={T} N={N} />}
       {rec.kind === 'type' && <TypeForm rec={rec} set={set} T={T} N={N} />}
       {rec.kind === 'platform' && <PlatformForm rec={rec} set={set} T={T} N={N} />}
+      {rec.kind === 'word' && <div class="grid2">{T('Word or phrase, singular', 'name')}<label class="field"><span>Means</span><Sel value={rec.means} options={[{ id: '', name: '(choose)' }, ...wordTargets([...lib.advisor.values()].filter((r) => r.kind === 'type' && r.enabled))]} onChange={(v) => set('means', v)} aria-label="Means" /></label></div>}
       {rec.kind === 'rule' && <TryIt rec={rec} lib={lib} version={version} />}
     </div>
   );

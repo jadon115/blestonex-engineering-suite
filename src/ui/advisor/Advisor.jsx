@@ -1,4 +1,4 @@
-// Project Advisor: questions -> equipment -> recommendations -> BOQ and issue -> send to the drawing modules.
+// Project Advisor: brief -> questions -> equipment -> recommendations -> BOQ and issue -> send to the drawing modules.
 // Everything shown is worked out from the entries at each render (deriveAdvisor), never stored.
 import { useMemo } from 'preact/hooks';
 import { useApp, commit, navigate, toast } from '../state.js';
@@ -7,18 +7,20 @@ import { TextInput, confirmBox } from '../common.jsx';
 import { NumInput } from '../library/bits.jsx';
 import { deriveAdvisor, questionsFor } from '../../advisor/derive.js';
 import { createAdvisor, copyRules, rulesDiff, UNSURE } from '../../advisor/model.js';
+import { BriefStep } from './Brief.jsx';
 import { EquipmentStep } from './Equipment.jsx';
 import { RecommendationsStep } from './Recommendations.jsx';
 import { EstimateStep, SendStep } from './AdvisorOut.jsx';
 
 export const ADVISOR_STEPS = [
+  { id: 'brief', label: 'Brief' },
   { id: 'questions', label: 'Questions' },
   { id: 'equipment', label: 'Equipment' },
   { id: 'recommend', label: 'Recommendations' },
   { id: 'estimate', label: 'BOQ & issue' },
   { id: 'send', label: 'Send to modules' },
 ];
-const STEP = { questions: QuestionsStep, equipment: EquipmentStep, recommend: RecommendationsStep, estimate: EstimateStep, send: SendStep };
+const STEP = { brief: BriefStep, questions: QuestionsStep, equipment: EquipmentStep, recommend: RecommendationsStep, estimate: EstimateStep, send: SendStep };
 export const goAdvisor = (astep) => navigate({ tab: 'advisor', astep });
 
 export function Advisor() {
@@ -32,7 +34,7 @@ export function Advisor() {
   const d = useMemo(() => (project.advisor ? deriveAdvisor(project, lib) : null), [project, lib, store?.version]);
   if (!store || !d) return <div class="page"><p>Loading library…</p></div>;
   const edit = (fn) => commit((p) => { p.advisor ??= structuredClone(draft); return fn(p.advisor, p); });
-  const id = STEP[route.astep] ? route.astep : 'questions', Step = STEP[id];
+  const id = STEP[route.astep] ? route.astep : 'brief', Step = STEP[id];
   return (
     <div class="page panel-page advisor-page" data-testid={`advisor-step-${id}`}>
       <Step project={project} a={project.advisor} lib={lib} version={store.version} d={d} edit={edit} />

@@ -141,7 +141,7 @@ export async function listProjects() {
 
 /** Where a module picked before any project was open starts. */
 function moduleRoute(id) {
-  return id === 'panel' ? { screen: 'project', tab: 'panel', pstep: 'panels' } : id === 'loop' ? { screen: 'project', tab: 'loop', lstep: 'list' } : id === 'sld' ? { screen: 'project', tab: 'sld', sstep: 'supply' } : id === 'advisor' ? { screen: 'project', tab: 'advisor', astep: 'questions' } : null;
+  return id === 'panel' ? { screen: 'project', tab: 'panel', pstep: 'panels' } : id === 'loop' ? { screen: 'project', tab: 'loop', lstep: 'list' } : id === 'sld' ? { screen: 'project', tab: 'sld', sstep: 'supply' } : id === 'advisor' ? { screen: 'project', tab: 'advisor', astep: 'brief' } : null;
 }
 
 export async function openProject(id) {
@@ -176,6 +176,7 @@ export async function deleteProject(id) {
 }
 
 export function closeProject() {
+  if (app.status === 'saving') autosaveNow(); // the timer would find no open project, and the last change would be lost
   app.project = null; app.route = { screen: 'home', tab: 'sheets' }; emit();
 }
 

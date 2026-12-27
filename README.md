@@ -61,13 +61,14 @@ In ÷ uk at the transformer, not a short-circuit study. No grading, arc flash or
 
 ## Module 6: Project Advisor
 
-From a list of equipment to a recommended control system, starters, instruments and panel parts, each with its reason, and a priced early estimate.
+From a typed job or a list of equipment to a recommended control system, starters, instruments and panel parts, each with its reason, and a priced early estimate.
 
-1. **Questions**: only what the rules use. "Not sure" uses a stated assumption, which is printed.
-2. **Equipment**: motors, valves, instruments and panels; each type brings its usual signals.
-3. **Recommendations**: every line shows its working, its rule and the other parts that fit. Choose your own part, change a quantity, lock a line, or mark it not needed.
-4. **BOQ & issue**: estimate with manual lines and a branded PDF (BOQ, reasons, equipment and signals, assumptions, open points). The total is marked incomplete while any part or price is missing.
-5. **Send to modules**: motors to the SLD, signals to a panel's I/O list. It only adds rows; it never changes or doubles one.
+1. **Brief** (optional): type or paste the job in plain words, for example "2 blowers 15 kW with VFD, one duty one standby, DO control, outdoor panel". BES matches equipment names, numbers and units; it does not understand sentences. It marks every word it did not use, and adds nothing until you have checked the list. Your own names and abbreviations go in Library > Advisor > Own words. It works offline and sends nothing anywhere.
+2. **Questions**: only what the rules use. "Not sure" uses a stated assumption, which is printed.
+3. **Equipment**: motors, valves, instruments and panels; each type brings its usual signals.
+4. **Recommendations**: every line shows its working, its rule and the other parts that fit. Choose your own part, change a quantity, lock a line, or mark it not needed.
+5. **BOQ & issue**: estimate with manual lines and a branded PDF (BOQ, reasons, equipment and signals, assumptions, open points). The total is marked incomplete while any part or price is missing.
+6. **Send to modules**: motors to the SLD, signals to a panel's I/O list. It only adds rows; it never changes or doubles one.
 
 The rules, equipment types and control platforms are in Library > Advisor and are edited in forms. The starter rules are common practice, not a standard, and stay marked "not reviewed" until you accept them. A project keeps its own copy of the rules. Part numbers come only from the Library. Limits of a controller that could not be confirmed from the maker are shown as "not checked".
 

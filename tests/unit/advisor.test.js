@@ -10,6 +10,7 @@ import { DEFAULT_ADVISOR, RULES, PLATFORMS } from '../../src/advisor/defaults.js
 import { createAdvisor, newEquipment, changeType, typesOf, recordProblems, starterChanges, rulesDiff, copyRules, keepParts, signalTag, UNSURE } from '../../src/advisor/model.js';
 import { deriveAdvisor, withSpare, isDiscontinued, freeze, questionsFor } from '../../src/advisor/derive.js';
 import { buildAdvisorSheets, wrapText, frozenLines, incompleteText } from '../../src/advisor/sheets.js';
+import { readBrief, addBriefItems, starterNotes } from '../../src/advisor/brief.js';
 import { planSend, applySend } from '../../src/advisor/send.js';
 import { derivePanel } from '../../src/panel/derive.js';
 import { deriveSld } from '../../src/sld/derive.js';
@@ -297,5 +298,65 @@ describe('storage', () => {
     const e = newEquipment(a, t('eq_pump'), { kW: 4 }); a.equipment.push(e);
     changeType(a, e, t('eq_level'));
     expect([e.tag, e.kW, e.description, signalTag(e, e.signals[0])]).toEqual(['LIT-101', null, 'Level transmitter', 'LIT-101']);
+  });
+});
+
+describe('brief in plain words', () => {
+  const read = (t, extra = {}) => readBrief(t, { types: DEFAULT_ADVISOR.filter((r) => r.kind === 'type'), platforms: PLATFORMS, ...extra });
+  const brief = (t) => read(t).items.map((i) => (i.panel ? ['panel', i.qty] : [i.typeId.slice(3), i.qty, i.standby, i.kW]));
+  const ans = (t) => Object.fromEntries(read(t).answers.map((a) => [a.key, a.value]));
+  it('reads the example of the approved workflow', () => {
+    const r = read('2 blowers 15 kW with VFD, one duty one standby, DO control, outdoor panel');
+    expect(r.items.map((i) => (i.panel ? 'panel' : [i.typeId, i.qty, i.standby, i.kW]))).toEqual([['eq_blower_vfd', 2, 1, 15], 'panel', ['eq_do', 1, 0, null]]);
+    expect(r.answers.map((a) => [a.key, a.value])).toEqual([['location', 'outdoor']]);
+    expect(r.unused).toEqual([]);
+  });
+  it.each([
+    ['two 15 kW blowers on VFD, two 3 kW pumps DOL, one dissolved oxygen analyser and one level transmitter', [['blower_vfd', 2, 0, 15], ['pump', 2, 0, 3], ['do', 1, 0, null], ['level', 1, 0, null]]],
+    ['2x15kW blowers and 3 × 5,5 kW pumps 2D+1S, VFD', [['blower', 2, 0, 15], ['pump_vfd', 3, 1, 5.5]]],
+    ['1 duty, 1 standby blower 22 kW', [['blower', 2, 1, 22]]],
+    ['2 No. 7.5kW raw sewage pumps (1 duty + 1 standby)', [['pump', 2, 1, 7.5]]],
+    ['pumps: 3, 5.5 kW, duty/standby', [['pump', 3, 1, 5.5]]],
+    ['1. two mixers 4 kW\n2. three pumps 2.2 kW with inverter', [['mixer', 2, 0, 4], ['pump_vfd', 3, 0, 2.2]]],
+    ['10 hp pump without VFD', [['pump', 1, 0, 7.46]]],
+    ['2 pumps 5.5 kW and 7.5 kW', [['pump', 2, 0, 5.5]]],
+    ['pump 100 m3/h 11 kW, total 45 kW, tank 0-5 m', [['pump', 1, 0, 11]]],
+    ['Blower 1 and blower 2, 15 kW each', [['blower', 1, 0, 15], ['blower', 1, 0, 15]]],
+    ['Two duty pumps and one standby pump, 11 kW each, VFD', [['pump_vfd', 2, 0, 11], ['pump_vfd', 1, 1, 11]]],
+    ['20 kW generator, 1 pump 3kW', [['pump', 1, 0, 3]]], ['2 pumps, 20 kVA transformer, 20 kW generator', [['pump', 2, 0, null]]], ['1 pump with 20 kW generator', [['pump', 1, 0, null]]], ['1 pump with standby generator 20 kW', [['pump', 1, 0, null]]],
+    ['2 pumps for raw water 5.5 kW, VFD driven', [['pump_vfd', 2, 0, 5.5]]], ['Pump P-101 7.5 kW', [['pump', 1, 0, 7.5]]], ['11 kW submersible pump', [['pump', 1, 0, 11]]], ['.5 kW pump', [['pump', 1, 0, 0.5]]],
+    ['no pumps, 2 motorised valves', [['valve', 2, 0, null]]],
+    ['4 DI and 4 DO signals, 24 V DC', []], ['do we need this', []], ['', []],
+  ])('"%s"', (t, want) => expect(brief(t)).toEqual(want));
+  it('finds answers, turns "no" around, and never chooses between two S7-1200 generations', () => {
+    expect(ans('S7-1500, 25% spare, 415V, no HMI, unreliable supply, low budget')).toEqual({ platform: 'pf_s71500', spare: 25, voltage: '415', hmi: 'no', unstable: 'yes', budget: 'economy' });
+    expect(ans('non-hazardous area')).toEqual({ hazardous: 'no' }); expect(ans('no hazardous area')).toEqual({ hazardous: 'no' });
+    expect(ans('S7-1200')).toEqual({}); expect(read('S7-1200').notes.join()).toMatch(/G2/);
+    expect(ans('Siemens or Allen-Bradley')).toEqual({ makes: 'Siemens, Rockwell Automation' });
+    const r = read('2 pumps 3 kW in zone 1'); expect([r.items[0].ex, r.answers[0].value]).toEqual([true, 'yes']);
+  });
+  it('accounts for every word: used, a filler word, or reported', () => {
+    const t = 'Replace 2 existing booster sets, sump flow 40 l/s; also 1 crane. Total 12 kW';
+    const r = read(t), covered = r.spans.map((s) => t.slice(s.start, s.end)).join(' ');
+    for (const w of t.match(/[A-Za-z0-9]+/g)) expect(covered).toContain(w);
+    for (const w of ['Replace', 'existing', 'booster', 'sump', '40 l/s', 'crane', '12 kW']) expect(r.unused).toContain(w);
+    expect(r.items).toEqual([]); expect(r.notes.join()).toMatch(/existing/);
+  });
+  it('knows own words and own equipment types', () => {
+    const word = (name, means) => ({ kind: 'word', enabled: true, name, means });
+    const mine = { ...DEFAULT_ADVISOR.find((r) => r.id === 'eq_motor'), id: 'adv_1', name: 'Bar screen' };
+    const r = read('2 boosters 4 kW, 1 bar screen 1.5 kW, gizmo', { types: [...DEFAULT_ADVISOR.filter((x) => x.kind === 'type'), mine], words: [word('booster', 'type:eq_pump_vfd'), word('gizmo', 'skip')] });
+    expect(r.items.map((i) => [i.typeId, i.qty, i.kW, i.description])).toEqual([['eq_pump_vfd', 2, 4, 'Booster'], ['adv_1', 1, 1.5, 'Bar screen']]);
+    expect(r.unused).toEqual([]);
+    const lib = library(); lib.advisor.set('w', { id: 'w', ...word('booster', 'type:eq_pump') });
+    expect(copyRules(lib).some((x) => x.kind === 'word')).toBe(false);
+    expect(recordProblems({ ...word('x', ''), id: 'x' })).toEqual(['Choose what the word means']);
+  });
+  it('adds rows with tags, duty and standby, and says when the rules choose another starter', () => {
+    const lib = library(), p = createProject(); p.advisor = createAdvisor(lib);
+    const r = read('3 pumps 5.5 kW star-delta, 2 duty 1 standby, 2 panels, 2 blowers 15 kW VFD');
+    expect(Object.values(starterNotes(p, lib, r.items))).toEqual([expect.stringMatching(/wrote star-delta, but your rules give DOL at 5\.5 kW/)]);
+    expect(addBriefItems(p.advisor, r.items)).toBe(6);
+    expect(p.advisor.equipment.map((e) => [e.tag, e.duty, e.kW])).toEqual([['+CP1', 'duty', null], ['-M1', 'duty', 5.5], ['-M2', 'duty', 5.5], ['-M3', 'standby', 5.5], ['+CP2', 'duty', null], ['-M4', 'duty', 15], ['-M5', 'duty', 15]]);
   });
 });
